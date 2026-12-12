@@ -1,0 +1,154 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>5-2 內分泌系統｜初階＋進階快問快答</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:640px;background:#eff5f3;color:#163e40;font:17px/1.55 system-ui,sans-serif;padding:18px}header,.row,button{display:flex;align-items:center;justify-content:space-between;gap:10px}header{font-weight:bold;margin:4px 0 18px}button{color:inherit;cursor:pointer;background:white;font:inherit;font-weight:600;border:1px solid #cddfda;border-radius:15px;text-align:left;padding:13px 15px;width:100%;margin:10px 0;touch-action:manipulation}button:active{transform:scale(.99)}header button,.link{background:none;width:auto;font-size:15px;padding:6px 12px;margin:0}.hero{background:#104c4c;color:white;padding:24px;border-radius:24px;position:relative;overflow:hidden}.hero svg{position:absolute;right:-15px;top:-12px;width:145px;opacity:.8}h1,h2{margin:9px 0 16px;line-height:1.45;position:relative}h1{font-size:29px}h2{font-size:23px}small,.muted{color:#536c6c;font-size:15px;font-weight:500}.hero small{color:#a7f0d0;letter-spacing:2px}.main{background:#087667;color:white;justify-content:center;border:0}.hero .main{background:#bdf3ce;color:#124a41;margin-bottom:0}.box{background:white;border-radius:21px;padding:18px;margin:14px 0;box-shadow:0 5px 20px #163e4008}.num{color:#087667;background:#def4ea;border-radius:12px;padding:6px 10px;font-weight:bold}.start{justify-content:flex-start;padding:17px}.start span:last-child{margin-left:auto}.bar{background:#dce8e5;border-radius:10px;margin:12px 0;height:8px}.bar div{background:#139681;height:100%;border-radius:10px}.guess{background:transparent;border:1px dashed #93b2ae;justify-content:center;font-size:16px}.yes{background:#d9f6e5;border-color:#23966f;color:#125642}.no{background:#ffede4;color:#943e20;border-color:#d37c53}button:disabled{opacity:1;cursor:default}.feedback{padding:14px;border-radius:14px;margin-top:12px}.feedback p{margin:5px 0}summary{cursor:pointer;font-weight:bold}li{margin:10px 0}a{color:#07695c}#warn{color:#943e20}
+
+body.deep .hero{background:#19385b}body.deep .main,.blue{background:#245c80;color:white}body.deep .hero .main{background:#ffda87;color:#19385b}body.deep h2{font-size:21px}body.deep button{font-size:17px}.blue small{color:#e4f0fa}.blue .num{background:#ffda87;color:#163e40}header button{font-size:14px}header{flex-wrap:wrap}.start span{min-width:0}
+</style><body>
+<div style="max-width:720px;margin:0 auto;padding:12px 15px 0"><a href="index.html" style="display:inline-block;padding:8px 14px;border-radius:999px;background:#105951;color:#fff;text-decoration:none;font:600 15px system-ui,'Noto Sans TC',sans-serif">← 回練習首頁</a></div><header id="nav"></header><main id="app"></main><small id="warn"></small>
+<script>
+const navBar=document.querySelector('#nav'),panel=document.querySelector('main')
+function menu(){
+ document.body.className=''
+ navBar.innerHTML='國一生物　/　5-2'
+ panel.innerHTML=`<section class="hero"><small>快問快答　 /　初階＋進階</small><h1>內分泌系統</h1>已做完初階？直接選進階就能接著練。</section>
+ <button class="start" onclick="enter(0)"><span class="num">01</span><span>初階｜基礎記憶<br><small>3 回共 30 題 · 已過關 ${basic.score()} 題</small></span><span>→</span></button>
+ <button class="start blue" onclick="enter(1)"><span class="num">02</span><span>進階｜先說再選<br><small>12 個觀念 · 已過關 ${deep.score()} 題</small></span><span>→</span></button>
+ <section class="box"><b>做完進階，接著寫記憶卷</b><p>先看進階結果建議的段落，讀完講義第 1～3 頁後，闔上講義，從第 4 頁開始寫。</p><a target="_blank" href="https://drive.google.com/file/d/1Rnr0qVkrXgb8A0BFnvPHSiMAUCaV6LMZ/view">開啟講義與記憶卷 ↗</a></section>
+ <small>這裡顯示目前瀏覽器可讀取的進度。舊檔紀錄若未帶入，仍可直接做進階。</small>`
+ scrollTo(0,0)
+}
+function enter(level){
+ document.body.className=level?'deep':''
+ navBar.innerHTML=`<button onclick="menu()">‹ 選版本</button><b>5-2 ${level?'進階':'初階'}</b><button onclick="active.home()">本版首頁</button>`
+ active=level?deep:basic
+ if(level&&deep.score()<12)deep.draw();else active.home()
+}
+let active
+const basic=(()=>{
+
+const bank=`內分泌腺要靠導管把激素送進血液。|錯|對|內分泌腺沒有導管，激素進入血液後隨血液運送。
+血液中，主要由哪個部分運送激素？|血漿|紅血球|血小板|記住這條路徑：內分泌腺 → 激素 → 血漿 → 能接收訊息的細胞。
+激素隨血液流遍全身，每個細胞都會對它反應。|錯|對|只有能接收這種激素訊息的細胞才會反應。
+極少量的激素就能發揮作用，分泌時機也很重要。|對|錯|分泌太多、太少、太早或太晚，都可能影響發育。
+聽到巨響立刻轉頭，主要靠什麼傳遞訊息？|神經元|血漿中的激素|胰液|快速轉頭靠神經系統。接著心跳加快也可能有激素參與。
+和神經系統相比，內分泌系統的作用通常如何？|較慢、較久、範圍較廣|較快、較短、範圍較小|較慢、較短、範圍較廣|神經通常快、短、範圍小。激素通常慢、久、範圍廣。
+大腦下方哪個腺體會分泌生長激素？|腦垂腺|甲狀腺|副甲狀腺|腦垂腺分泌生長激素，促進骨骼和身體生長。
+腦垂腺靠哪一類激素調控部分其他內分泌腺？|促激素|生長激素|性激素|例如腦垂腺分泌促甲狀腺素，刺激甲狀腺。
+促甲狀腺素增加，正常的甲狀腺會增加分泌什麼？|甲狀腺素|促甲狀腺素|副甲狀腺素|腦垂腺分泌「促甲狀腺素」，甲狀腺收到訊息才分泌「甲狀腺素」。
+位於氣管兩旁，能分泌激素調節代謝的是哪個腺體？|甲狀腺|腦垂腺|腎上腺|甲狀腺素調節細胞代謝，也影響神經與骨骼發育。
+成長期生長激素過多，課本稱這種情形為什麼？|巨人症|末端肥大症|侏儒症|成長期骨骼可能過度增長。成年後才過多則可能出現末端肥大症。
+依講義，成長期生長激素不足，常見的表現是什麼？|生長慢，智能通常正常|骨骼過度增長|代謝旺盛，容易消瘦|講義稱為侏儒症。生長激素不足主要影響身體生長。
+講義中的「呆小症」和幼年哪種激素嚴重不足有關？|甲狀腺素|生長激素|副甲狀腺素|幼年甲狀腺素嚴重不足，生長與智能發展都可能受影響。單看身高無法區分。
+甲狀腺素過多時，哪一組變化最符合講義？|消耗增加、消瘦、心跳快|消耗減少、變胖、心跳慢|消耗增加、消瘦、心跳慢|代謝旺盛會消耗更多能量，也可能緊張、心跳加快。
+只看到脖子腫大，就能確定甲狀腺素過多。|錯|對|外觀無法直接告訴你分泌量，還要看其他資料。
+副甲狀腺通常有幾顆？位在哪裡？|4 顆，在甲狀腺背面|2 顆，在甲狀腺背面|4 顆，在腎臟上方|副甲狀腺通常有 4 顆，分泌副甲狀腺素，調節鈣和磷。
+副甲狀腺素長期過多，鈣會往哪裡移動？|從骨骼釋入血液|從血液存入骨骼|從血液存入肝臟|骨骼釋出鈣，結果是骨鈣減少、血鈣升高。
+血鈣升高，骨骼仍可能因為流失鈣而變疏鬆。|對|錯|副甲狀腺素長期過多時，血液多出的鈣有一部分來自骨骼。
+副甲狀腺素不足，可能出現哪一組變化？|血鈣降低、肌肉抽搐|血鈣升高、肌肉抽搐|血鈣升高、骨鈣流失|副甲狀腺素有升血鈣的作用。分泌不足時，低血鈣可能引起肌肉抽搐。
+胰臟內哪個構造同時分泌胰島素與升糖素？|胰島|胰管|腎上腺|同一個胰島能分泌兩種調節血糖的激素，作用方向相反。
+飯後血糖升高，胰島會增加分泌哪種激素來降血糖？|胰島素|升糖素|腎上腺素|胰島素讓細胞利用更多葡萄糖，也促進肝糖合成。
+飯後胰島素增加，肝臟主要把什麼存起來？|把葡萄糖合成肝糖|把肝糖分解成葡萄糖|把葡萄糖合成胰島素|血糖指血液中的葡萄糖。許多葡萄糖能合成肝糖，方便儲存。
+空腹血糖偏低，胰島增加分泌什麼來升血糖？|升糖素|腎上腺素|胰島素|升糖素促進肝糖分解，肝臟釋出葡萄糖，血糖回升。
+胰島素不足和過多，分別可能造成什麼結果？|不足時血糖高，過多時血糖低|不足時血糖低，過多時血糖高|兩者都使血糖升高|胰島素會降血糖。不足時飯後血糖可能持續偏高，過多時可能低血糖、發抖。
+只阻塞運送胰液的導管，胰島素仍能進入血液。|對|錯|胰液經導管進入小腸幫助消化。胰島素由血液運送，走不同的路。
+突然遇到危險，腎臟上方哪個腺體會分泌激素，讓心跳加快、血糖升高？|腎上腺|胰島|副甲狀腺|腎上腺位於腎臟上方。受驚時腎上腺素會升高血糖，支援肌肉活動。
+腎上腺素增加時，哪一組變化正確？|血糖升、心跳快、腸胃蠕動慢|血糖升、心跳快、腸胃蠕動快|血糖降、心跳慢、腸胃蠕動慢|血壓也會升高。緊急時先支援肌肉活動，消化活動暫時減少。
+陰囊內的睪丸會製造什麼細胞、分泌什麼激素？|精子、雄性激素|精子、雌性激素|卵子、雄性激素|精子是生殖細胞。雄性激素促進鬍鬚生長、聲音變低等第二性徵。
+骨盆腔內的卵巢除了製造卵子，還分泌哪種激素促進乳房發育？|雌性激素|生長激素|升糖素|雌性激素促進第二性徵發育，也參與調節月經週期。
+結紮後，若性腺與血液供應正常，第二性徵通常仍會維持。|對|錯|結紮阻斷輸精管或輸卵管。性激素仍可由血液運送。
+`.trim().split('\n').map(x=>x.split('|')),titles=['訊息傳遞與腺體','生長、代謝與血鈣','血糖、應變與性腺'],key='bio52.tw.30.v1',app=document.querySelector('main')
+let data={},s,k,id,kind
+try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{document.querySelector('#warn').textContent='此瀏覽器無法儲存進度，請保持網頁開啟。'}}
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function count(o){return Object.keys(o).length}
+function passed(r){return r?count(r.seen)-count(r.due):0}
+function home(){
+let total=titles.reduce((n,t,i)=>n+passed(data[i]),0),next=titles.findIndex((t,i)=>passed(data[i])<10)
+app.innerHTML=`<section class="hero"><svg viewBox="0 0 160 160" fill="none" stroke="#7ad4b7" stroke-width="2"><circle cx="95" cy="61" r="53"/><circle cx="95" cy="61" r="38" stroke-dasharray="3 6"/><path d="M52 55L90 36L120 63L95 93L52 55"/><g fill="#a7f0d0"><circle cx="52" cy="55" r="9"/><circle cx="90" cy="36" r="6"/><circle cx="120" cy="63" r="13"/><circle cx="95" cy="93" r="7"/></g></svg><small>快問快答</small><h1>內分泌系統</h1>已過關 ${total} / 30 題<button class="main" onclick="${next<0?'start('+next+')':'report()'}">${next<0?(data[next]?'繼續':'開始')+'第 '+(next+1)+' 回 →':'查看初階成績 →'}</button></section>
+${next<0?'<button class="main" onclick="enter(1)">接著做進階版 →</button>':''}<p>先想答案再點選。答錯或用猜的，先看解釋，隔 3 題再試一次，答對就過關。</p>`+titles.map((t,i)=>`<button class="start" onclick="start(${i})"><span class="num">0${i+1}</span><span>${t}<br><small>${passed(data[i])} / 10 題過關</small></span><span>${passed(data[i])===10?'✓':'→'}</span></button>`).join('')+`<button class="guess" onclick="report()">查看首次成績與錯題</button><small>每回 10 題，另加重練與穿插複習。可隨時回主選單，進度儲存在目前瀏覽器。</small>`;scrollTo(0,0)}
+function start(i){k=i;s=data[k]??={todo:Array.from({length:10},(_,j)=>10*k+j),seen:{},due:{},n:0,last:[]};draw()}
+function draw(){
+if(passed(s)===10)return done()
+let due=Object.keys(s.due).map(Number).sort((a,b)=>s.due[a]-s.due[b])
+if(due.length&&s.due[due[0]]<=s.n){id=due[0];kind='錯題重練'}
+else if(s.todo.length){id=s.todo[0];kind='新題'}
+else{let pool=Object.keys(s.seen).map(Number).filter(i=>!(i in s.due));id=shuffle(pool).find(i=>!s.last.includes(i))??pool[0];kind='穿插複習'}
+let [q,...opts]=bank[id];opts.pop()
+app.innerHTML=`<div class="row"><b>第 ${k+1} 回</b><small>已過關 ${passed(s)} / 10　待重練 ${count(s.due)}</small></div><div class="bar"><div style="width:${passed(s)*10}%"></div></div><div class="box"><small>${kind}　·　${opts.length===2?'是非題':'單選題'}</small><h2>${q}</h2><div id="opts"></div><div id="fb" aria-live="polite"></div></div>`
+for(let x of [...shuffle(opts),'我不確定，用猜的']){let b=document.createElement('button');b.textContent=x;if(x.startsWith('我'))b.className='guess';b.onclick=()=>answer(x);document.querySelector('#opts').append(b)}scrollTo(0,0)}
+function answer(x){
+let a=bank[id][1],ok=x===a,first=kind==='新題'
+if(first){s.todo.shift();s.seen[id]=ok}
+s.n++;s.last=[...s.last,id].slice(-3)
+if(ok)delete s.due[id];else{s.due[id]=s.n+3;s.seen[id]=first?false:s.seen[id]}
+s.errors??={};if(!ok)s.errors[id]=(s.errors[id]||0)+1
+save()
+for(let b of document.querySelectorAll('#opts button')){b.disabled=true;if(b.textContent===a){b.className='yes';b.append(' ✓')}else if(b.textContent===x)b.className='no'}
+let f=document.querySelector('#fb');f.innerHTML=`<div class="feedback ${ok?'yes':'no'}"><b>${ok?'答對了！':'正解是「'+a+'」'}</b><p>${bank[id].at(-1)}</p>${ok?'':'<b>隔 3 題再試一次。</b>'}</div><button class="main" onclick="draw()">${passed(s)===10?'看本回成果':'下一題 →'}</button>`;f.scrollIntoView({block:'nearest'})}
+function summary(r){if(!r)return '尚未開始';return '首次答對 '+Object.values(r.seen).filter(Boolean).length+' / '+count(r.seen)+' 題　待重練 '+count(r.due)+' 題'}
+function errors(r){return Object.keys(r?.errors||{}).map(i=>`<details class="box"><summary>${bank[i][0]}<br><small>答錯或不確定 ${r.errors[i]} 次 · ${i in r.due?'待重練':'已訂正'}</small></summary><p>${bank[i][1]} ✓</p>${bank[i].at(-1)}</details>`).join('')}
+function done(){app.innerHTML=`<section class="box"><span class="num">第 ${k+1} 回完成</span><h2>10 題都過關了！</h2>${summary(s)}<p>共作答 ${s.n} 次，含穿插複習。</p><button class="main" onclick="${k<2?'start('+(k+1)+')':'enter(1)'}">${k<2?'下一回':'接著做進階版'} →</button><button class="guess" onclick="if(confirm('清除這一回的成績並重練？')){active.reset()}">重做這一回</button></section>`+errors(s);scrollTo(0,0)}
+function report(){app.innerHTML='<h2>首次成績與錯題</h2><p>先口頭回答，再點開題目核對。</p>'+titles.map((t,i)=>`<h3>${i+1}　${t}</h3>${summary(data[i])}`+errors(data[i])).join('')+`<section class="box"><button class="main" onclick="enter(1)">接著做進階版 →</button><b>完成進階後再寫紙本</b><p>闔上心智圖，先做講義第 4～6 頁的基本回想，再做第 7 頁混淆辨別、第 8～9 頁混合應用。第 10 頁起有詳解。</p><a href="https://drive.google.com/file/d/1Rnr0qVkrXgb8A0BFnvPHSiMAUCaV6LMZ/view" target="_blank">開啟記憶講義</a>　<a href="https://drive.google.com/file/d/1C8ikHSK1mju7phzoina7_XtDT7cB647t/view" target="_blank">查看心智圖</a></section><button class="main" onclick="home()">回主選單</button>`;scrollTo(0,0)}
+return {home,start,draw,report,score:()=>titles.reduce((n,t,i)=>n+passed(data[i]),0),reset(){delete data[k];save();start(k)}}
+})();
+const deep=(()=>{
+
+const bank=`1|激素的運送|同一種激素流經甲、乙兩種細胞，只有甲反應。兩者最可能差在哪裡？|甲能接收這個訊息，乙不能|只有甲周圍的血液含血漿|只有甲有導管連到內分泌腺|促甲狀腺素能到達許多器官，為什麼主要刺激甲狀腺？|甲狀腺細胞能接收這個訊息|血漿只流到甲狀腺|腦垂腺有導管直通甲狀腺|血漿負責運送。激素到達某處，當地細胞還要能接收訊息才會反應。
+2|生長與發育|兩個孩子都長得慢。甲的智能發展正常，乙的智能發展也受影響。依講義的典型例子，甲、乙各缺哪種激素？|甲缺生長激素，乙缺甲狀腺素|甲缺甲狀腺素，乙缺生長激素|甲、乙都缺生長激素|只知道孩子長得慢，還要比較哪項發育，才能依講義區分兩種激素不足的典型表現？|智能發展|鬍鬚生長|乳房發育|幼年甲狀腺素嚴重不足可能同時影響生長與智能。生長激素不足時，智能通常正常。
+3|飯後儲存|午餐後血糖升高。請說出增加的激素，以及肝臟會把葡萄糖變成什麼。|胰島素增加，合成肝糖|升糖素增加，合成肝糖|胰島素增加，分解肝糖|某激素讓細胞利用更多葡萄糖，也讓肝糖合成增加。它來自哪裡？血糖會怎麼變？|胰島，血糖下降|胰島，血糖上升|腎上腺，血糖下降|飯後胰島分泌更多胰島素，細胞利用葡萄糖，肝臟把葡萄糖合成肝糖，血糖下降。
+2|血鈣與骨鈣|某激素長期過多，血鈣升高，骨骼卻變疏鬆。是哪種激素？鈣往哪裡移動？|副甲狀腺素，從骨骼進入血液|甲狀腺素，從骨骼進入血液|副甲狀腺素，從血液進入骨骼|甲狀腺背面的小腺體長期分泌過多激素。骨鈣和血鈣分別怎麼變？|骨鈣下降，血鈣上升|骨鈣上升，血鈣下降|骨鈣和血鈣都上升|副甲狀腺素長期過多，骨骼釋出鈣到血液。血液裡的鈣增加，骨骼裡的鈣反而減少。
+1|神經與激素|球突然飛來，小安立刻低頭。接著，某種激素讓血糖升高。這兩段訊息分別靠什麼傳遞？|先由神經元傳遞，再由血漿運送激素|先由血漿運送激素，再由神經元傳遞|兩段都由血漿運送激素|甲訊息經神經元傳遞，乙訊息隨血漿運送。哪個通常較持久？作用範圍如何？|乙較持久，範圍較廣|乙較持久，範圍較小|甲較持久，範圍較廣|立即躲球靠神經快速傳訊。腎上腺素經血漿運送，幫身體調度能量。兩個系統可以一起參與。
+2|兩種甲狀腺相關激素|某腺體位在大腦下方，要讓氣管兩旁的腺體增加分泌。請依序說出這兩個腺體各分泌的激素。|促甲狀腺素 → 甲狀腺素|甲狀腺素 → 促甲狀腺素|生長激素 → 甲狀腺素|某激素直接刺激甲狀腺分泌甲狀腺素。它叫什麼？由誰分泌？|促甲狀腺素，來自腦垂腺|促甲狀腺素，來自甲狀腺|甲狀腺素，來自腦垂腺|腦垂腺先分泌「促甲狀腺素」，甲狀腺收到刺激後分泌「甲狀腺素」，調節代謝。
+3|兩種升血糖的情境|甲空腹時血糖偏低，乙被狗追，心跳加快。依講義，分別是哪種激素幫他們升血糖？|甲為升糖素，乙為腎上腺素|甲為腎上腺素，乙為升糖素|甲為胰島素，乙為腎上腺素|只知道血糖上升還不夠。哪一組額外線索最支持腎上腺素增加？|受驚、血壓升高、腸胃蠕動減慢|空腹、血糖原先偏低、肝糖分解|飯後、葡萄糖吸收增加、肝糖合成|空腹血糖偏低時，胰島增加分泌升糖素。受驚時，腎上腺素還會使心跳加快、血壓升高、腸胃蠕動減慢。
+2|代謝與體重|一個人食量沒減少，卻變瘦、容易緊張、心跳加快。依講義，哪種激素可能過多？為何會瘦？|甲狀腺素，代謝旺盛使能量消耗增加|甲狀腺素，代謝減慢使能量消耗減少|副甲狀腺素，代謝旺盛使能量消耗增加|只看到脖子腫大，還不能判斷甲狀腺素多寡。哪組線索較支持分泌過多？|能量消耗增加、體重下降、心跳加快|能量消耗減少、體重上升、心跳減慢|血鈣升高、骨鈣減少、骨骼疏鬆|甲狀腺素過多會使代謝旺盛，能量消耗增加。只憑脖子外觀無法判斷分泌量。
+3|胰液與胰島素|胰臟裡運送消化液的導管被堵住，胰島和血液循環正常。哪種分泌物受阻？哪種仍能送出？|胰液難進小腸，胰島素仍能進入血液|胰液仍能進小腸，胰島素無法進入血液|胰液和胰島素都無法送出|胰臟有兩條運送途徑。請分別說出胰液和胰島素怎麼走。|胰液經導管到小腸，胰島素由血液運送|胰液由血液運送，胰島素經導管到小腸|兩者都先經導管到小腸|先分清分泌物的用途。胰液幫助消化，要經導管到小腸。胰島素是激素，由血液運送。
+2|低血鈣|題目已知肌肉抽搐與血鈣太低有關。依講義，哪個腺體可能分泌不足？它在哪裡？|副甲狀腺，在甲狀腺背面|甲狀腺，在氣管兩旁|腎上腺，在腎臟上方|甲狀腺背面通常有四顆小腺體。若它們分泌的激素太少，血鈣和肌肉可能有什麼變化？|血鈣降低，肌肉可能抽搐|血鈣升高，肌肉可能抽搐|血鈣升高，骨鈣流失|副甲狀腺素有升血鈣的作用。分泌不足時，血鈣可能過低，引起肌肉抽搐。
+3|空腹動用肝糖|沒吃早餐，血糖偏低。請說出胰島增加分泌的激素，以及肝臟釋放到血液裡的物質。|升糖素，釋放葡萄糖|升糖素，釋放肝糖|胰島素，釋放葡萄糖|空腹時肝臟的肝糖減少，血糖卻回升。中間發生了什麼事？|肝糖分解成葡萄糖，再釋入血液|肝糖直接進入血液，再進入細胞|血中葡萄糖進入肝臟，合成肝糖|空腹血糖低 → 升糖素增加 → 肝糖分解成葡萄糖 → 葡萄糖進入血液 → 血糖回升。
+3|性腺的兩項功能|輸精管被阻斷，睪丸與血液供應正常。精子的運送和雄性激素的運送各會怎樣？|精子運送受阻，雄性激素仍可隨血液運送|精子和雄性激素的運送都受阻|精子仍能通過，雄性激素運送受阻|輸卵管被阻斷，卵巢功能與血液供應正常。為什麼第二性徵通常能維持？|卵巢仍分泌雌性激素，由血液運送|輸卵管改由血液取得卵子並製造激素|卵子進入血液後代替雌性激素|性腺會製造生殖細胞，也會分泌激素。結紮影響生殖細胞的運送，性激素仍可經血液運送。
+`.trim().split('\n').map(x=>x.split('|')),key='bio52.recall.12.v1',app=document.querySelector('main')
+let s,id,r,off,hint,mode
+function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{document.querySelector('#warn').textContent='無法儲存，請保持此頁開啟。'}}
+try{s=JSON.parse(localStorage.getItem(key))}catch{}
+function fresh(){s={n:0,next:0,last:[],first:[],tries:Array(12).fill(0),due:{},miss:[]};save()}
+if(!s)fresh()
+function pending(){return Object.keys(s.due).map(Number)}
+function passed(){return s.next-pending().length}
+function home(){if(passed()===12)return report()
+app.innerHTML=`<section class="hero"><small>先說再選　 /　12 題</small><h1>內分泌系統<br>不看選項，說得出來嗎？</h1>已掌握 ${passed()} / 12　 ·　待重練 ${pending().length}<button class="main" onclick="draw()">${s.n?'繼續練習':'開始挑戰'} →</button></section>
+<section class="box"><b>試著說出完整的因果關係</b><p>例如「因為＿＿增加，所以＿＿會下降」。可以默想，不用打字或錄音。</p><p>想好後再選答案。只記得一半，就點「需要提示」。</p><p>用過提示、猜答或答錯，隔 3 題換個問法再試。新題做完後會穿插複習。</p></section><small>進度留在這個瀏覽器，與初階版分開。做完會告訴你講義要先讀哪一頁。</small>`;scrollTo(0,0)}
+function draw(){
+if(passed()===12)return report()
+let d=pending().sort((a,b)=>s.due[a]-s.due[b])
+if(d.length&&s.due[d[0]]<=s.n){id=d[0];mode='換個問法'}
+else if(s.next<12){id=s.next;mode='新題 '+(id+1)+' / 12'}
+else{id=bank.map((_,i)=>i).filter(i=>!(i in s.due)&&!s.last.includes(i)).sort((a,b)=>s.tries[a]-s.tries[b])[0];mode='穿插複習'}
+r=bank[id];off=2+4*(s.tries[id]%2)
+app.innerHTML=`<div class="row"><b>${mode}</b><small>已掌握 ${passed()}　待重練 ${d.length}</small></div><div class="bar"><div style="width:${passed()/12*100}%"></div></div><section class="box"><span class="num">先口答</span><h2>${r[off]}</h2><div id="choices"><button class="main" onclick="reveal(false)">我想好了，核對選項</button><button class="guess" onclick="reveal(true)">還說不完整，需要提示</button></div><div id="fb" aria-live="polite"></div></section>`;if(s.help===id)reveal(true);scrollTo(0,0)}
+function reveal(help){hint=help;if(help){s.help=id;save()}
+let a=r.slice(off+1,off+4),c=document.querySelector('#choices')
+for(let j=2;j>0;j--){let i=Math.floor(Math.random()*(j+1));[a[j],a[i]]=[a[i],a[j]]}
+c.innerHTML='<small>'+(hint?'看選項想一想，稍後再練。':'選出和你剛才想法相符的答案。')+'</small>'
+for(let x of [...a,'我不確定，用猜的']){let b=document.createElement('button');b.textContent=x;if(x.startsWith('我不'))b.className='guess';b.onclick=()=>answer(x);c.append(b)}}
+function answer(x){
+let right=r[off+1],ok=x===right,pass=ok&&!hint
+if(id===s.next){s.next++;s.first.push(pass?'獨立答對':ok?'提示後答對':x.startsWith('我不')?'不確定':'答錯')}
+s.n++;s.tries[id]++;s.last=[...s.last,id].slice(-3);delete s.help
+if(pass)delete s.due[id];else{s.due[id]=s.n+3;if(!s.miss.includes(id))s.miss.push(id)}
+save()
+for(let b of document.querySelectorAll('#choices button')){b.disabled=true;if(b.textContent===right){b.className='yes';b.append(' ✓')}else if(b.textContent===x)b.className='no'}
+let f=document.querySelector('#fb');f.innerHTML=`<div class="feedback ${pass?'yes':'no'}"><b>${pass?'答對了！':ok?'提示後答對':'正解為「'+right+'」'}</b><p>${r[10]}</p>${pass?'':'隔 3 題再試一次。'}</div><button class="main" onclick="draw()">${passed()===12?'看講義閱讀建議':'下一題'} →</button>`;f.scrollIntoView({block:'nearest'})}
+function report(){
+let pages=[1,2,3].map(p=>({p,list:s.miss.filter(i=>+bank[i][0]===p)})).sort((a,b)=>b.list.length-a.list.length)
+app.innerHTML=`<section class="hero"><small>12 個觀念全部過關</small><h1>第一次獨立答對 ${s.first.filter(t=>t==='獨立答對').length} / 12</h1>共作答 ${s.n} 次，含重練與複習。</section><section class="box"><b>現在讀講義第 1～3 頁</b><p>${s.miss.length?'先讀下面列出的段落，再快速讀過其他內容。':'這次都能自己選對。讀講義時，留意腺體位置圖和激素名稱。'}</p>${pages.filter(o=>o.list.length).map(o=>'<p><b>第 '+o.p+' 頁</b>　'+o.list.map(i=>bank[i][1]).join('、')+'</p>').join('')}<hr><p>闔上講義，寫第 4～6 頁基本回想。想不起來先標 △，寫完再從第 10 頁核對。接著挑戰第 7～9 頁。</p><a href="https://drive.google.com/file/d/1Rnr0qVkrXgb8A0BFnvPHSiMAUCaV6LMZ/view" target="_blank">開啟 5-2 講義與記憶卷 ↗</a></section><details class="box"><summary>查看第一次作答紀錄</summary>${bank.map((q,i)=>'<p>'+q[1]+' · '+s.first[i]+'</p>').join('')}</details><button class="guess" onclick="if(confirm('清除進階版紀錄並重做？')){fresh();home()}">重做進階版</button>`;scrollTo(0,0)}
+return {home,draw,reveal,fresh,score:passed}
+})();
+
+function home(){active.home()}
+function start(i){active.start(i)}
+function draw(){active.draw()}
+function reveal(h){active.reveal(h)}
+function report(){active.report()}
+function fresh(){active.fresh()}
+menu()
+</script></body></html>
