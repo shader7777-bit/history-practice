@@ -1,0 +1,163 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>5-1 神經系統｜初階＋進階快問快答</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:640px;background:#eff5f3;color:#163e40;font:17px/1.55 system-ui,sans-serif;padding:18px}header,.row,button{display:flex;align-items:center;justify-content:space-between;gap:10px}header{font-weight:bold;margin:4px 0 18px}button{color:inherit;cursor:pointer;background:white;font:inherit;font-weight:600;border:1px solid #cddfda;border-radius:15px;text-align:left;padding:13px 15px;width:100%;margin:10px 0;touch-action:manipulation}button:active{transform:scale(.99)}header button,.link{background:none;width:auto;font-size:15px;padding:6px 12px;margin:0}.hero{background:#104c4c;color:white;padding:24px;border-radius:24px;position:relative;overflow:hidden}.hero svg{position:absolute;right:-15px;top:-12px;width:145px;opacity:.8}h1,h2{margin:9px 0 16px;line-height:1.45;position:relative}h1{font-size:29px}h2{font-size:23px}small,.muted{color:#536c6c;font-size:15px;font-weight:500}.hero small{color:#a7f0d0;letter-spacing:2px}.main{background:#087667;color:white;justify-content:center;border:0}.hero .main{background:#bdf3ce;color:#124a41;margin-bottom:0}.box{background:white;border-radius:21px;padding:18px;margin:14px 0;box-shadow:0 5px 20px #163e4008}.num{color:#087667;background:#def4ea;border-radius:12px;padding:6px 10px;font-weight:bold}.start{justify-content:flex-start;padding:17px}.start span:last-child{margin-left:auto}.bar{background:#dce8e5;border-radius:10px;margin:12px 0;height:8px}.bar div{background:#139681;height:100%;border-radius:10px}.guess{background:transparent;border:1px dashed #93b2ae;justify-content:center;font-size:16px}.yes{background:#d9f6e5;border-color:#23966f;color:#125642}.no{background:#ffede4;color:#943e20;border-color:#d37c53}button:disabled{opacity:1;cursor:default}.feedback{padding:14px;border-radius:14px;margin-top:12px}.feedback p{margin:5px 0}summary{cursor:pointer;font-weight:bold}li{margin:10px 0}a{color:#07695c}#warn{color:#943e20}
+
+body.deep .hero{background:#19385b}body.deep .main,.blue{background:#245c80;color:white}body.deep .hero .main{background:#ffda87;color:#19385b}body.deep h2{font-size:21px}body.deep button{font-size:17px}.blue small{color:#e4f0fa}.blue .num{background:#ffda87;color:#163e40}header button{font-size:14px}header{flex-wrap:wrap}.start span{min-width:0}
+.mark{display:flex;gap:8px;align-items:center;padding:10px 6px;color:#774913;background:#fff5db;border-radius:12px;cursor:pointer;margin:8px 0;font-size:16px}.mark input{width:21px;height:21px;accent-color:#ae6600}.mark small{font-size:13px}h2{font-size:21px}.box{padding:15px}button{overflow-wrap:anywhere}table{width:100%;text-align:center;border-spacing:2px;font-size:16px;margin:12px 0}th,td{padding:7px;background:#eaf3f4}th{background:#245c80;color:white}svg text{font-family:system-ui,sans-serif}body{padding-bottom:44px}</style><body><div style="margin:0 0 12px"><a href="index.html" style="display:inline-block;padding:8px 14px;border-radius:999px;background:#105951;color:#fff;text-decoration:none;font-size:15px">← 回練習首頁</a></div><header id="nav"></header><main id="app"></main><small id="warn"></small>
+<script>
+const tag='<label class="mark"><input type="checkbox" id="lucky">我是猜的 <small>選答案前勾選</small></label>'
+function guessed(){let box=document.querySelector('#lucky');box.disabled=true;return box.checked}
+function figure(i,v){
+if(i===5||i===6)return `<figure style="margin:8px 0"><svg viewBox="0 0 320 166" role="img" aria-label="足部受器經甲到脊髓，脊髓經乙傳到大腦，大腦另有下行路徑，脊髓經丙到腿部肌肉" style="display:block;width:100%;max-height:210px;background:#f2f7fa;border-radius:14px">
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6Z" fill="#245c80"/></marker></defs>
+<g stroke="#245c80" stroke-width="2" marker-end="url(#arrow)" fill="none"><path d="M85 132H129"/><path d="M190 132H234"/><path d="M144 111V50"/><path d="M176 50V111" stroke-dasharray="4 3"/></g>
+<g fill="#d7eee8"><rect x="120" y="10" width="80" height="38" rx="10"/><rect x="130" y="113" width="60" height="38" rx="10"/><rect x="4" y="113" width="81" height="38" rx="10"/><rect x="235" y="113" width="81" height="38" rx="10"/></g>
+<g fill="#163e40" text-anchor="middle" font-size="16"><text x="160" y="35">大腦</text><text x="160" y="138">脊髓</text><text x="44" y="138">足部受器</text><text x="275" y="138">腿部肌肉</text><text x="226" y="85" font-size="14">下行指令</text><g fill="#a84a10" font-weight="bold"><text x="106" y="120">甲</text><text x="124" y="85">乙</text><text x="212" y="120">丙</text></g></g></svg><small>簡化圖｜只考慮甲、乙、丙，其中一段中斷，其餘皆正常。</small></figure>`
+let rows=i===8?(v?[['練習前','21 公分'],['練習後','12 公分']]:[['甲','8 公分'],['乙','23 公分']]):i===9?(v?[['右手','溫水 36°C','室溫水 25°C'],['左手','涼水 18°C','室溫水 25°C']]:[['右手','甲杯','丙杯'],['左手','乙杯','丙杯']]):null
+if(!rows)return ''
+return '<table><thead><tr>'+(i===8?'<th>紀錄</th><th>尺平均落下距離</th>':'<th>手</th><th>先放入</th><th>再放入</th>')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+}
+const navBar=document.querySelector('#nav'),panel=document.querySelector('main')
+function menu(){
+ document.body.className=''
+ navBar.innerHTML='國一生物　/　5-1'
+ panel.innerHTML=`<section class="hero"><small>快問快答　 /　初階＋進階</small><h1>神經系統</h1>誰接收刺激？哪裡處理？最後誰做出反應？</section>
+ <button class="start" onclick="enter(0)"><span class="num">01</span><span>初階｜基礎記憶<br><small>3 回共 30 題 · 已過關 ${basic.score()} 題</small></span><span>→</span></button>
+ <button class="start blue" onclick="enter(1)"><span class="num">02</span><span>進階｜先說再選<br><small>12 個觀念 · 已過關 ${deep.score()} 題</small></span><span>→</span></button>
+ <section class="box"><b>先做初階，再挑戰進階</b><p>進階完成後會列出要複習的段落。讀完講義第 1～3 頁後，闔上講義，從第 4 頁開始寫。</p><a target="_blank" href="https://drive.google.com/file/d/1B-QzQkjzOdXOEA9NpzOsl_ENOtdTAZfs/view">開啟講義與主動回想 ↗</a>　<a href="https://drive.google.com/file/d/1boyosnNIJLILyUgszn82hNrc7Ta6TqAx/view" target="_blank">看心智圖 ↗</a></section>
+ <small>猜答、用提示或答錯，隔 3 題再練。進度保存在目前瀏覽器。</small>`
+ scrollTo(0,0)
+}
+function enter(level){
+ document.body.className=level?'deep':''
+ navBar.innerHTML=`<button onclick="menu()">‹ 選階段</button><b>5-1 ${level?'進階':'初階'}</b><button onclick="active.home()">本階首頁</button>`
+ active=level?deep:basic
+ active.home()
+}
+let active
+const basic=(()=>{
+
+const bank=`同學按門鈴，哪裡的受器先接收聲音刺激？|內耳的耳蝸|耳朵的鼓膜|大腦的聽覺區|鼓膜隨聲波振動，耳蝸內的受器把振動轉成神經訊息，大腦產生聽覺。
+光線進入眼睛，哪裡的受器接收光刺激？|視網膜|虹膜|視神經|虹膜調整瞳孔大小，視網膜接收光刺激，視神經負責傳遞。
+聞到麵包香時，鼻腔上部的受器受到什麼刺激？|氣味物質|空氣的振動|空氣的溫度|氣味物質刺激嗅覺受器，訊息傳入大腦後才有香味的感覺。
+舌頭接觸檸檬汁後，哪裡讓你「覺得酸」？|大腦|味覺受器|唾腺|舌頭的受器接收刺激，大腦產生酸味的感覺，唾腺則能分泌唾液。
+手指能分辨冷、熱和壓力，主要靠什麼？|皮膚中不同種類的受器|同一種受器接收各種刺激|不同的運動神經接收刺激|同一處皮膚有多種受器，各自對不同刺激敏感。
+手指的受器接到刺激，哪一段負責把訊息傳入中樞？|感覺神經|運動神經|手指肌肉|以中樞為準，感覺神經傳入，運動神經傳出。
+中樞要讓手臂肌肉收縮，指令由哪一段送到肌肉？|運動神經|感覺神經|皮膚受器|由中樞往動器的方向是傳出，這段靠運動神經。
+吃酸梅時分泌唾液，這項反應的動器是哪一個？|唾腺|舌頭的味覺受器|咀嚼肌|題目問分泌唾液，執行分泌的是唾腺。若問咀嚼，才要找肌肉。
+把遊戲機的處理器比作神經中樞，哪個構造最像接收按壓的控制器按鍵？|受器|動器|運動神經|按鍵接收外界輸入。動器則在收到指令後執行反應。
+手指碰到燙物後縮回，哪一段順序正確？|受器 → 感覺神經 → 脊髓|受器 → 運動神經 → 脊髓|感覺神經 → 受器 → 脊髓|先由皮膚受器接收刺激，再由感覺神經把訊息送到脊髓。
+一個神經元是什麼？|一個神經細胞|一束神經纖維|一群神經細胞|神經元是神經系統的基本單位。一條周圍神經則含有許多神經纖維。
+神經元的細胞核在哪裡？|細胞本體|軸突末端|髓鞘|細胞本體含有細胞核，維持神經元的生長與代謝。
+哪個構造負責把訊息從細胞本體傳往末端？|軸突|髓鞘|細胞核|軸突傳遞訊息，包覆部分軸突的髓鞘有助於加快傳導。
+哪一組都屬於中樞神經系統？|腦幹、脊髓|脊髓、脊神經|大腦、腦神經|腦和脊髓是中樞。腦神經與脊神經連接中樞和身體各部位，屬於周圍神經系統。
+人體腦神經和脊神經各有幾對？|腦神經 12 對、脊神經 31 對|腦神經 31 對、脊神經 12 對|腦神經 12 對、脊神經 12 對|按連接的位置分類，腦連出 12 對腦神經，脊髓連出 31 對脊神經。
+腦神經和脊神經是依照哪個條件分類？|與腦或脊髓相連|傳入或傳出中樞|神經纖維的長短|連接位置決定腦神經或脊神經。訊息方向則用來區分感覺與運動功能。
+走平衡木時，哪個部位主要協調肌肉動作、維持平衡？|小腦|大腦|腦幹|大腦決定往前走，小腦協調肌肉，幫助身體保持平衡。
+跑步時呼吸和心跳加快，主要與哪個中樞的調節有關？|腦幹|小腦|脊髓|腦幹調節呼吸和心跳。題目若問跑步時身體平衡，才選小腦。
+決定舉起右手回答問題，主要由哪裡發出控制右手的指令？|左大腦半球|右大腦半球|右側脊神經|大腦主要控制對側肢體。脊神經負責在中樞與身體間傳遞訊息。
+哪一項同時說出脊髓的兩種工作？|傳遞腦與四肢的訊息、控制縮手反射|產生痛覺、控制縮手反射|控制縮手反射、維持身體平衡|脊髓能傳導訊息，也能整合部分反射。痛覺由大腦產生，平衡主要靠小腦。
+手碰熱鍋立刻縮回，控制這次縮手反射的中樞在哪裡？|脊髓|腦幹|大腦|縮手可以先由脊髓處理，不必等大腦做決定。
+灰塵進鼻子而打噴嚏，與哪一項反射的中樞同屬腦幹？|喝水嗆到而咳嗽|敲膝蓋下方，小腿彈起|腳踩尖物立即縮回|咳嗽、打噴嚏的反射中樞在腦幹。膝跳與縮腳的反射中樞在脊髓。
+在正常情況下，只有右眼受到較強的光照，兩眼瞳孔怎麼變？|兩眼都縮小|只有右眼縮小|右眼縮小、左眼放大|一眼受到光刺激，腦幹能同時調節兩眼的瞳孔。
+聽到爆竹聲，立刻伸手摀耳朵。誰決定這個動作？|大腦|腦幹|脊髓|伸手摀耳是選擇的動作。大腦發出指令，再經脊髓傳到手部。
+膝跳反射時，帶動小腿抬起的動器是什麼？|大腿肌肉|膝蓋附近的感覺神經|脊髓中的神經元|肌肉收縮才能帶動小腿。感覺神經傳入訊息，脊髓整合反射。
+外套一直碰著皮膚，過一會兒卻不太有感覺，原因是什麼？|感覺適應（感覺疲勞）|皮膚已經沒有受到刺激|運動神經停止傳導|刺激持續且變化很小，感覺可能逐漸減弱。
+依國中課堂的說法，雨滴快速落下看起來像一條線，主要是哪種現象？|視覺暫留|負片後像|雙眼的立體視覺|前一瞬間的影像短暫保留，雨滴移動時就像連成一條線。
+注視黑色圖形後轉看白紙，看到形狀相似、明暗相反的影像，稱為什麼？|負片後像|正片後像|雙眼視覺|負片後像常有明暗反轉或互補色，正片後像則與原來的明暗、顏色相近。
+兩眼同時看同一個近物，比只用單眼更容易判斷什麼？|物體的遠近與立體感|刺激傳到大腦的速度|視覺暫留的時間|兩眼看到的影像角度稍有不同，大腦整合後，有助於判斷深度。
+接尺實驗中，從相同起點自由落下的尺，哪次代表反應時間最短？|落下 8 公分|落下 15 公分|落下 23 公分|越早接住，尺下落的時間越短，落下的距離也越短。`.trim().split('\n').map(x=>x.split('|')),titles=['受器、神經與動器','神經元與中樞分工','反射、感覺與實驗'],key='bio51.tw.30.v1',app=document.querySelector('main')
+let data={},s,k,id,kind
+try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{document.querySelector('#warn').textContent='此瀏覽器無法儲存進度，請保持網頁開啟。'}}
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function count(o){return Object.keys(o).length}
+function passed(r){return r?count(r.seen)-count(r.due):0}
+function home(){
+let total=titles.reduce((n,t,i)=>n+passed(data[i]),0),next=titles.findIndex((t,i)=>passed(data[i])<10)
+app.innerHTML=`<section class="hero"><svg viewBox="0 0 160 160" fill="none" stroke="#7ad4b7" stroke-width="2"><circle cx="95" cy="61" r="53"/><circle cx="95" cy="61" r="38" stroke-dasharray="3 6"/><path d="M52 55L90 36L120 63L95 93L52 55"/><g fill="#a7f0d0"><circle cx="52" cy="55" r="9"/><circle cx="90" cy="36" r="6"/><circle cx="120" cy="63" r="13"/><circle cx="95" cy="93" r="7"/></g></svg><small>快問快答</small><h1>神經系統</h1>已過關 ${total} / 30 題<button class="main" onclick="${next>=0?'start('+next+')':'report()'}">${next>=0?(data[next]?'繼續':'開始')+'第 '+(next+1)+' 回 →':'查看初階成績 →'}</button></section>
+${next<0?'<button class="main" onclick="enter(1)">接著做進階 →</button>':''}<p>先想答案再點選。答錯或用猜的，先看解釋，隔 3 題再試一次，答對就過關。</p>`+titles.map((t,i)=>`<button class="start" onclick="start(${i})"><span class="num">0${i+1}</span><span>${t}<br><small>${passed(data[i])} / 10 題過關</small></span><span>${passed(data[i])===10?'✓':'→'}</span></button>`).join('')+`<button class="guess" onclick="report()">查看首次成績與錯題</button><small>每回 10 題，另加重練與穿插複習。可隨時回主選單，進度儲存在目前瀏覽器。</small>`;scrollTo(0,0)}
+function start(i){k=i;s=data[k]??={todo:Array.from({length:10},(_,j)=>10*k+j),seen:{},due:{},n:0,last:[]};draw()}
+function draw(){
+if(passed(s)===10)return done()
+let due=Object.keys(s.due).map(Number).sort((a,b)=>s.due[a]-s.due[b])
+if(due.length&&s.due[due[0]]<=s.n){id=due[0];kind='錯題重練'}
+else if(s.todo.length){id=s.todo[0];kind='新題'}
+else{let pool=Object.keys(s.seen).map(Number).filter(i=>!(i in s.due));id=shuffle(pool).find(i=>!s.last.includes(i))??pool[0];kind='穿插複習'}
+let [q,...opts]=bank[id];opts.pop()
+app.innerHTML=`<div class="row"><b>第 ${k+1} 回</b><small>已過關 ${passed(s)} / 10　待重練 ${count(s.due)}</small></div><div class="bar"><div style="width:${passed(s)*10}%"></div></div><div class="box"><small>${kind}　·　${opts.length===2?'是非題':'單選題'}</small><h2>${q}</h2>${tag}<div id="opts"></div><div id="fb" aria-live="polite"></div></div>`
+for(let x of [...shuffle(opts),'我不確定，用猜的']){let b=document.createElement('button');b.textContent=x;if(x.startsWith('我'))b.className='guess';b.onclick=()=>answer(x);document.querySelector('#opts').append(b)}scrollTo(0,0)}
+function answer(x){
+let a=bank[id][1],guess=guessed(),ok=x===a&&!guess,first=kind==='新題'
+if(first){s.todo.shift();s.seen[id]=ok}
+s.n++;s.last=[...s.last,id].slice(-3)
+if(ok)delete s.due[id];else{s.due[id]=s.n+3;s.seen[id]=first?false:s.seen[id]}
+s.errors??={};if(!ok)s.errors[id]=(s.errors[id]||0)+1
+save()
+for(let b of document.querySelectorAll('#opts button')){b.disabled=true;if(b.textContent===a){b.className='yes';b.append(' ✓')}else if(b.textContent===x)b.className='no'}
+let f=document.querySelector('#fb');f.innerHTML=`<div class="feedback ${ok?'yes':'no'}"><b>${ok?'答對了！':guess&&x===a?'猜對了，再練一次':'正解是「'+a+'」'}</b><p>${bank[id].at(-1)}</p>${ok?'':'<b>隔 3 題再試一次。</b>'}</div><button class="main" onclick="draw()">${passed(s)===10?'看本回成果':'下一題 →'}</button>`;f.scrollIntoView({block:'nearest'})}
+function summary(r){if(!r)return '尚未開始';return '首次獨立答對 '+Object.values(r.seen).filter(Boolean).length+' / '+count(r.seen)+' 題　待重練 '+count(r.due)+' 題'}
+function errors(r){return Object.keys(r?.errors||{}).map(i=>`<details class="box"><summary>${bank[i][0]}<br><small>答錯或不確定 ${r.errors[i]} 次 · ${i in r.due?'待重練':'已訂正'}</small></summary><p>${bank[i][1]} ✓</p>${bank[i].at(-1)}</details>`).join('')}
+function done(){app.innerHTML=`<section class="box"><span class="num">第 ${k+1} 回完成</span><h2>10 題都過關了！</h2>${summary(s)}<p>共作答 ${s.n} 次，含穿插複習。</p><button class="main" onclick="${k<2?'start('+(k+1)+')':'enter(1)'}">${k<2?'下一回':'接著做進階'} →</button><button class="guess" onclick="if(confirm('清除這一回的成績並重練？')){active.reset()}">重做這一回</button></section>`+errors(s);scrollTo(0,0)}
+function report(){app.innerHTML='<h2>首次成績與錯題</h2><p>先口頭回答，再點開題目核對。</p>'+titles.map((t,i)=>`<h3>${i+1}　${t}</h3>${summary(data[i])}`+errors(data[i])).join('')+`<section class="box"><button class="main" onclick="enter(1)">接著做進階 →</button><b>完成進階後再寫紙本</b><p>先做第 4～5 頁主動回想，再做第 6～7 頁原圖判讀和第 8～9 頁混合應用。第 10 頁起核對答案。</p><a href="https://drive.google.com/file/d/1B-QzQkjzOdXOEA9NpzOsl_ENOtdTAZfs/view" target="_blank">開啟主動回想講義</a>　<a href="https://drive.google.com/file/d/1boyosnNIJLILyUgszn82hNrc7Ta6TqAx/view" target="_blank">查看心智圖</a></section><button class="main" onclick="home()">回主選單</button>`;scrollTo(0,0)}
+return {home,start,draw,report,score:()=>titles.reduce((n,t,i)=>n+passed(data[i]),0),reset(){delete data[k];save();start(k)}}
+})();
+const deep=(()=>{
+
+const bank=`1|接收刺激與產生感覺|看見黑板上的字，哪裡接收光，哪裡讓你看見？只看字需要脊髓嗎？|視網膜接收，大腦產生視覺，不需脊髓|視神經接收，視網膜產生視覺，不需脊髓|視網膜接收，大腦產生視覺，需經脊髓|視網膜能接收光，但視神經無法把訊息傳到腦。這一眼在哪一步出問題？|傳遞中斷，大腦收不到這一眼的訊息|接收中斷，視網膜無法感受光|傳出中斷，脊髓無法產生視覺|視網膜接收光 → 視神經傳遞 → 大腦產生視覺。只問看見，不必經脊髓。若接著動手寫字，才要加上往手部的路徑。
+2|四個中樞的分工|跑者聽見起跑聲、跑彎道時維持平衡、運動時呼吸加快。三項依序主要靠哪裡？|大腦、小腦、腦幹|腦幹、小腦、大腦|大腦、脊髓、腦幹|騎車時保持平衡、想起回家路線、調節心跳。三項依序主要靠哪裡？|小腦、大腦、腦幹|大腦、小腦、腦幹|小腦、腦幹、脊髓|大腦產生有意識的感覺、思考和回憶。小腦協調動作、維持平衡。腦幹調節呼吸與心跳。
+3|快速動作與反射|看到前方障礙立刻踩煞車，與腳踩尖物立刻縮回。兩個動作的控制中樞依序是什麼？|大腦、脊髓|脊髓、脊髓|大腦、腦幹|聽見巨響後用手摀耳、強光下瞳孔縮小、手碰燙物立刻縮回。依序由哪裡控制？|大腦、腦幹、脊髓|腦幹、腦幹、脊髓|脊髓、腦幹、大腦|煞車、摀耳都要選擇動作，即使很快仍需大腦。瞳孔對光反射由腦幹控制，縮手或縮腳反射由脊髓控制。
+3|受器和動器配對|看到球飛來，伸手接住。哪項和它的受器種類、動器部位及簡化路徑最相近？|看到紙條，伸手撿起|聽到口令，伸手拿筆|看到紅燈，用腳踩煞車|聽見哨音舉起右手。哪項連受器種類、動器部位都最相近？|聽見門鈴，用右手開門|看到同學，用右手揮手|聽到口令，用右腳踢球|先配起點，再配終點。看球和撿紙條都是眼到手，聽哨音和聽門鈴都是耳到手。只比大腦到脊髓這一段還不夠。
+3|四肢傳入與傳出|左手感到同學輕握，按遊戲規則用右手回握。依課堂簡圖，中樞怎麼走？|脊髓 → 大腦 → 脊髓|大腦 → 脊髓|脊髓 → 大腦|腳趾被碰到，你決定說「有碰到」。只看腳部傳入和說話，哪一段要經脊髓？|腳部傳入，簡圖為脊髓 → 大腦|說話傳出，簡圖為大腦 → 脊髓|兩段都要，簡圖為脊髓 → 大腦 → 脊髓|四肢感覺傳入要經脊髓到大腦，指令送往四肢也經脊髓。依老師簡圖，頭部發聲省略腦內細節，不必把指令再送往四肢。
+3|反射保留卻沒有痛覺|依圖，假設只有一處完全中斷。腳仍能反射縮回，卻感覺不到痛。哪處最符合？|乙|甲|丙|圖中只有一處完全中斷。腳沒有縮回也不覺得痛，卻能照口令動腳。哪處最符合？|甲|乙|丙|反射能完成，表示甲和丙通暢，沒有痛覺要查乙。若能照口令動腳，丙仍通暢，痛覺和反射卻一起消失，就要查共用的甲。
+3|痛覺保留卻不能動|依圖，假設只有一處完全中斷。腳能感到痛，卻不能反射縮回，也不能按口令動腳。哪處最符合？|丙|甲|乙|圖中只有丙完全中斷，其餘正常。足部受到痛刺激，痛覺和縮腳反射各如何？|有痛覺，不能反射縮腳|無痛覺，仍能反射縮腳|無痛覺，也不能反射縮腳|有痛覺表示甲、乙都通。反射與主動動腳都靠丙把指令送到肌肉。丙中斷時，感覺仍能傳到大腦。
+2|連接位置與傳遞方向|一條神經纖維經脊神經，把腳底的訊息帶回脊髓。依連接位置和功能各怎麼說？|屬脊神經，負責感覺傳入|屬脊神經，負責運動傳出|屬腦神經，負責感覺傳入|腦幹經一條腦神經把眨眼指令送到眼周肌肉。這段纖維的分類與方向是什麼？|屬腦神經，負責運動傳出|屬腦神經，負責感覺傳入|屬脊神經，負責運動傳出|先看連接腦或脊髓，再看訊息方向。送往中樞是感覺傳入，從中樞送往動器是運動傳出。
+3|接尺距離與時間|同樣的接尺方式，誰平均反應時間較長？誰反應較快？|乙的時間長，甲較快|甲的時間長，乙較快|乙的時間長，乙較快|看表，哪次反應較快？練習後，接尺還需要大腦嗎？|練習後較快，仍需大腦|練習前較快，仍需大腦|練習後較快，改由脊髓反射|尺落得越遠，表示接到以前經過越久。看見尺掉落再用手接，需要大腦判斷，熟練後仍是意識動作。
+1|冷熱感覺反推水溫|雙手先分別適應甲、乙兩杯水，再同時移入丙杯。右手覺得變熱，左手覺得變冷。由熱到冷如何排？|乙 ＞ 丙 ＞ 甲|甲 ＞ 丙 ＞ 乙|丙 ＞ 乙 ＞ 甲|依表，右手先泡溫水，左手先泡涼水，再一起放入室溫水。哪隻手感覺變熱？|左手，因為原來較涼|右手，因為原來較溫暖|兩手相同，因為最後水溫一樣|先分開比較每隻手的前後水溫。覺得變熱，原來那杯較冷。覺得變冷，原來那杯較熱。皮膚感覺會受先前接觸的溫度影響。
+3|視覺暫留與負片後像|煙火移動形成亮線，與看黑圖後在白紙上看到亮影，依課堂分類各是什麼？|視覺暫留、負片後像|負片後像、視覺暫留|兩者都是負片後像|一幅圖由內往外是黑、白、黑。若產生明暗反轉的後像，由內往外怎麼排？|白、黑、白，負片後像|黑、白、黑，正片後像|白、白、黑，負片後像|移動的亮點連成線，課堂歸為視覺暫留。負片後像則要逐區反轉明暗，黑變白、白變黑，內外順序不變。
+1|麻醉與訊息傳遞|牙齦局部麻醉後仍能聽懂問話、舉手，只有治療部位痛覺減弱。哪個解釋最合理？|局部感覺訊息較難傳入中樞|大腦整體失去意識|手部運動神經無法傳出指令|假設只有手指通往中樞的感覺訊息暫時被阻斷，運動路徑正常。哪項最合理？|碰觸感減弱，仍可照指令彎手指|碰觸感正常，無法照指令彎手指|碰觸感減弱，必定無法主動彎手指|局部的感覺傳入受阻，會影響該處的感覺。能聽懂指令並動手，表示大腦能處理訊息，相關運動路徑仍可運作。`.trim().split('\n').map(x=>x.split('|')),key='bio51.recall.12.v1',app=document.querySelector('main')
+let s,id,r,off,hint,mode
+function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{document.querySelector('#warn').textContent='無法儲存，請保持此頁開啟。'}}
+try{s=JSON.parse(localStorage.getItem(key))}catch{}
+function fresh(){s={n:0,next:0,last:[],first:[],tries:Array(12).fill(0),due:{},miss:[]};save()}
+if(!s)fresh()
+function pending(){return Object.keys(s.due).map(Number)}
+function passed(){return s.next-pending().length}
+function home(){if(passed()===12)return report()
+app.innerHTML=`<section class="hero"><small>先說再選　 /　12 題</small><h1>神經系統<br>不看選項，說得出來嗎？</h1>已掌握 ${passed()} / 12　 ·　待重練 ${pending().length}<button class="main" onclick="draw()">${s.n?'繼續練習':'開始挑戰'} →</button></section>
+<section class="box"><b>試著說出完整的因果關係</b><p>例如「先由＿＿接收，訊息經過＿＿，最後由＿＿做出反應」。可以默想，不用打字或錄音。</p><p>想好後再選答案。只記得一半，就點「需要提示」。</p><p>用過提示、猜答或答錯，隔 3 題換個問法再試。新題做完後會穿插複習。</p></section><small>進度留在這個瀏覽器，與初階分開。做完會告訴你講義要先讀哪一頁。</small>`;scrollTo(0,0)}
+function draw(){
+if(passed()===12)return report()
+let d=pending().sort((a,b)=>s.due[a]-s.due[b])
+if(d.length&&s.due[d[0]]<=s.n){id=d[0];mode='換個問法'}
+else if(s.next<12){id=s.next;mode='新題 '+(id+1)+' / 12'}
+else{id=bank.map((_,i)=>i).filter(i=>!(i in s.due)&&!s.last.includes(i)).sort((a,b)=>s.tries[a]-s.tries[b])[0];mode='穿插複習'}
+r=bank[id];off=2+4*(s.tries[id]%2)
+app.innerHTML=`<div class="row"><b>${mode}</b><small>已掌握 ${passed()}　待重練 ${d.length}</small></div><div class="bar"><div style="width:${passed()/12*100}%"></div></div><section class="box"><span class="num">先口答</span><h2>${r[off]}</h2>${figure(id,off===6)}<div id="choices"><button class="main" onclick="reveal(false)">我想好了，核對選項</button><button class="guess" onclick="reveal(true)">還說不完整，需要提示</button></div><div id="fb" aria-live="polite"></div></section>`;if(s.help===id)reveal(true);scrollTo(0,0)}
+function reveal(help){hint=help;if(help){s.help=id;save()}
+let a=r.slice(off+1,off+4),c=document.querySelector('#choices')
+for(let j=2;j>0;j--){let i=Math.floor(Math.random()*(j+1));[a[j],a[i]]=[a[i],a[j]]}
+c.innerHTML=tag+'<small>'+(hint?'看選項想一想，稍後再練。':'選出和你剛才想法相符的答案。')+'</small>'
+for(let x of [...a,'我不確定，用猜的']){let b=document.createElement('button');b.textContent=x;if(x.startsWith('我不'))b.className='guess';b.onclick=()=>answer(x);c.append(b)}}
+function answer(x){
+let right=r[off+1],ok=x===right,guess=guessed(),pass=ok&&!hint&&!guess
+if(id===s.next){s.next++;s.first.push(pass?'獨立答對':guess?'猜答':ok?'提示後答對':x.startsWith('我不')?'不確定':'答錯')}
+s.n++;s.tries[id]++;s.last=[...s.last,id].slice(-3);delete s.help
+if(pass)delete s.due[id];else{s.due[id]=s.n+3;if(!s.miss.includes(id))s.miss.push(id)}
+save()
+for(let b of document.querySelectorAll('#choices button')){b.disabled=true;if(b.textContent===right){b.className='yes';b.append(' ✓')}else if(b.textContent===x)b.className='no'}
+let f=document.querySelector('#fb');f.innerHTML=`<div class="feedback ${pass?'yes':'no'}"><b>${pass?'答對了！':guess&&ok?'猜對了，再練一次':ok?'提示後答對':'正解為「'+right+'」'}</b><p>${r[10]}</p>${pass?'':'隔 3 題再試一次。'}</div><button class="main" onclick="draw()">${passed()===12?'看講義閱讀建議':'下一題'} →</button>`;f.scrollIntoView({block:'nearest'})}
+function report(){
+let pages=[1,2,3].map(p=>({p,list:s.miss.filter(i=>+bank[i][0]===p)})).sort((a,b)=>b.list.length-a.list.length)
+app.innerHTML=`<section class="hero"><small>12 個觀念全部過關</small><h1>第一次獨立答對 ${s.first.filter(t=>t==='獨立答對').length} / 12</h1>共作答 ${s.n} 次，含重練與複習。</section><section class="box"><b>現在讀講義第 1～3 頁</b><p>${s.miss.length?'先讀下面列出的段落，再快速讀過其他內容。':'這次都能自己選對。讀講義時，留意第 3 頁的反射與意識動作。'}</p>${pages.filter(o=>o.list.length).map(o=>'<p><b>第 '+o.p+' 頁</b>　'+o.list.map(i=>bank[i][1]).join('、')+'</p>').join('')}<hr><p>闔上講義，寫第 4～5 頁主動回想、第 6～7 頁原圖判讀，再挑戰第 8～9 頁混合應用。從第 10 頁核對答案。</p><a href="https://drive.google.com/file/d/1B-QzQkjzOdXOEA9NpzOsl_ENOtdTAZfs/view" target="_blank">開啟 5-1 講義與主動回想 ↗</a><p><a href="https://drive.google.com/file/d/1n070RseyCk8sLUieJCzdFshS_rDtgZkc/view" target="_blank">加強練習｜反射整理與弱項 18 題 ↗</a></p></section><details class="box"><summary>查看第一次作答紀錄</summary>${bank.map((q,i)=>'<p>'+q[1]+' · '+s.first[i]+'</p>').join('')}</details><button class="guess" onclick="if(confirm('清除進階紀錄並重做？')){fresh();home()}">重做進階</button>`;scrollTo(0,0)}
+return {home,draw,reveal,fresh,score:passed}
+})();
+
+function home(){active.home()}
+function start(i){active.start(i)}
+function draw(){active.draw()}
+function reveal(h){active.reveal(h)}
+function report(){active.report()}
+function fresh(){active.fresh()}
+menu()
+</script></body></html>
