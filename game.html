@@ -1,0 +1,115 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>極速跑酷｜練習獎勵遊戲</title>
+<style>
+*{box-sizing:border-box;margin:0}body{background:#0b1020;color:#fff;font:16px/1.5 system-ui,"Noto Sans TC",sans-serif;overflow:hidden}
+#wrap{max-width:480px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
+#hud{display:flex;justify-content:space-between;padding:10px 14px;font-weight:700;font-size:15px;background:#111830}
+#hud b{color:#ffd23f}canvas{flex:1;width:100%;display:block;touch-action:none}
+.panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(8,12,28,.88);text-align:center;padding:24px;z-index:5}
+.panel h1{font-size:34px;letter-spacing:2px}.panel p{color:#c7d2fe;max-width:340px}
+button{font:inherit;font-weight:800;border:none;border-radius:999px;padding:14px 38px;background:#ffd23f;color:#1a1a2e;cursor:pointer;font-size:19px}
+button:active{transform:scale(.96)}.ghost{background:transparent;color:#c7d2fe;border:2px solid #475569;padding:10px 26px;font-size:15px}
+.cars{display:flex;gap:12px}.car{width:52px;height:52px;border-radius:14px;border:3px solid transparent;cursor:pointer}
+.car.sel{border-color:#ffd23f}.small{font-size:13px;color:#94a3b8}
+</style>
+<div id="wrap">
+<div id="hud"><span>⏱ <b id="time">5:00</b></span><span>🏁 <b id="dist">0</b> m</span><span>🪙 <b id="coins">0</b></span><span>❤️ <b id="lives">3</b></span></div>
+<canvas id="cv"></canvas>
+</div>
+<div class="panel" id="start">
+<h1>🏎️ 極速跑酷</h1>
+<p>左右滑動或點螢幕左右換車道，閃開車子、撿金幣。擦身而過有額外加分，撞到扣一條命。限時 5 分鐘！</p>
+<div class="cars" id="cars"></div>
+<div class="small" id="garage"></div>
+<button id="go">開始比賽</button>
+<a href="index.html" style="color:#94a3b8;font-size:14px">← 回練習首頁</a>
+</div>
+<div class="panel" id="over" style="display:none">
+<h1 id="overTitle">時間到！</h1>
+<p id="result"></p>
+<button id="again">再玩一次（原型測試）</button>
+<a href="index.html" style="color:#94a3b8;font-size:14px">← 回練習首頁</a>
+</div>
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W,H,laneW,roadX;
+function resize(){const r=cv.getBoundingClientRect();cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;W=cv.width;H=cv.height;laneW=W*0.26;roadX=(W-laneW*3)/2}
+addEventListener('resize',resize);
+const COLORS=[['#ef4444','烈焰紅',0],['#3b82f6','閃電藍',50],['#22c55e','疾風綠',120],['#a855f7','幻影紫',250],['#f59e0b','黃金戰車',500]];
+let bank=+localStorage.getItem('raceCoins')||0,owned=JSON.parse(localStorage.getItem('raceOwned')||'[0]'),sel=+localStorage.getItem('raceSel')||0;
+const carsEl=document.getElementById('cars');
+function renderGarage(){carsEl.innerHTML='';COLORS.forEach((c,i)=>{const d=document.createElement('div');d.className='car'+(i===sel?' sel':'');d.style.background=c[0];d.style.opacity=owned.includes(i)?1:.35;d.title=c[1];d.onclick=()=>{if(owned.includes(i)){sel=i}else if(bank>=c[2]){bank-=c[2];owned.push(i);sel=i;save()}renderGarage()};carsEl.appendChild(d)});
+document.getElementById('garage').textContent=`金幣銀行 🪙 ${bank}｜點車子購買/選擇：`+COLORS.map((c,i)=>owned.includes(i)?c[1]+'✓':c[1]+' '+c[2]).join('・')}
+function save(){localStorage.setItem('raceCoins',bank);localStorage.setItem('raceOwned',JSON.stringify(owned));localStorage.setItem('raceSel',sel)}
+renderGarage();
+let playing=false,lane=1,px=0,speed,dist,coins,lives,obs,items,last,tLeft,inv,shake,score;
+function reset(){lane=1;speed=H*0.55;dist=0;coins=0;lives=3;obs=[];items=[];tLeft=300;inv=0;shake=0;score=0;px=laneX(1)}
+function laneX(l){return roadX+laneW*(l+0.5)}
+function spawn(){const l=Math.floor(Math.random()*3);if(Math.random()<0.72)obs.push({l,y:-H*0.15,c:COLORS[Math.floor(Math.random()*4)][0],passed:false});else items.push({l,y:-H*0.1})}
+let spawnT=0;
+function drawCar(x,y,w,h,color,flip){ctx.save();ctx.translate(x,y);if(flip)ctx.scale(1,-1);
+ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(0,h*0.52,w*0.55,h*0.12,0,0,7);ctx.fill();
+ctx.fillStyle='#111';[-0.42,0.42].forEach(dx=>[-0.32,0.32].forEach(dy=>ctx.fillRect(dx*w-w*0.09,dy*h-h*0.11,w*0.18,h*0.22)));
+ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,w*0.28);ctx.fill();
+ctx.fillStyle='rgba(255,255,255,.25)';ctx.beginPath();ctx.roundRect(-w*0.36,-h*0.42,w*0.72,h*0.2,w*0.1);ctx.fill();
+ctx.fillStyle='#1e293b';ctx.beginPath();ctx.roundRect(-w*0.34,-h*0.18,w*0.68,h*0.42,w*0.14);ctx.fill();
+ctx.fillStyle='#fde68a';[-0.3,0.3].forEach(dx=>{ctx.beginPath();ctx.arc(dx*w,-h*0.46,w*0.09,0,7);ctx.fill()});
+ctx.fillStyle='#dc2626';[-0.3,0.3].forEach(dx=>ctx.fillRect(dx*w-w*0.09,h*0.42,w*0.18,h*0.06));
+ctx.restore()}
+function frame(ts){if(!playing)return;const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+tLeft-=dt;if(tLeft<=0)return end('時間到！');
+speed+=H*0.006*dt;dist+=speed*dt/(H*0.02);spawnT-=dt;
+const interval=Math.max(.42,1.05-speed/(H*1.6));if(spawnT<=0){spawn();spawnT=interval*(0.75+Math.random()*0.5)}
+px+=(laneX(lane)-px)*Math.min(1,dt*10);inv=Math.max(0,inv-dt);shake=Math.max(0,shake-dt*3);
+const carW=laneW*0.62,carH=carW*1.9,py=H-carH*0.85;
+// background
+ctx.fillStyle='#14532d';ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#1f2937';ctx.fillRect(roadX,0,laneW*3,H);
+ctx.fillStyle='#facc15';ctx.fillRect(roadX-4,0,4,H);ctx.fillRect(roadX+laneW*3,0,4,H);
+ctx.fillStyle='rgba(255,255,255,.85)';
+const dash=H*0.07,gap=H*0.055,off=(dist*H*0.02)%(dash+gap);
+for(let l=1;l<3;l++)for(let y=-dash+off;y<H;y+=dash+gap)ctx.fillRect(roadX+laneW*l-3,y,6,dash);
+// items
+items=items.filter(it=>{it.y+=speed*dt;const x=laneX(it.l);
+ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(x,it.y,laneW*0.13,0,7);ctx.fill();
+ctx.fillStyle='#b45309';ctx.font=`bold ${laneW*0.16}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('$',x,it.y);
+if(Math.abs(it.y-py)<carH*0.55&&Math.abs(x-px)<carW*0.7){coins++;score+=10;return false}return it.y<H+60});
+// obstacles
+obs=obs.filter(o=>{o.y+=speed*0.82*dt;const x=laneX(o.l);drawCar(x,o.y,carW,carH,o.c,true);
+if(!o.passed&&o.y>py+carH*0.6){o.passed=true;score+=5;
+if(Math.abs(x-px)<laneW*1.15&&Math.abs(x-px)>carW*0.75){score+=25;flash('擦身而過 +25')}}
+if(inv<=0&&Math.abs(o.y-py)<carH*0.82&&Math.abs(x-px)<carW*0.78){lives--;inv=1.6;shake=1;flash('撞到了！');if(lives<=0){end('車子報銷了！');return false}return false}
+return o.y<H+carH});
+// player
+ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*14*shake,(Math.random()-.5)*14*shake);
+if(inv<=0||Math.floor(ts/120)%2===0)drawCar(px,py,carW,carH,COLORS[sel][0],false);
+ctx.restore();
+// speed lines
+if(speed>H*0.95){ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=3;for(let i=0;i<8;i++){const x=Math.random()*W,y=Math.random()*H;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+H*0.09);ctx.stroke()}}
+document.getElementById('time').textContent=Math.floor(tLeft/60)+':'+String(Math.floor(tLeft%60)).padStart(2,'0');
+document.getElementById('dist').textContent=Math.floor(dist);
+document.getElementById('coins').textContent=coins;
+document.getElementById('lives').textContent=lives;
+requestAnimationFrame(frame)}
+let flashMsg='',flashT=0;
+function flash(m){flashMsg=m;flashT=Date.now()}
+setInterval(()=>{if(playing&&flashMsg&&Date.now()-flashT<900){ctx.fillStyle='#ffd23f';ctx.font=`bold ${W*0.055}px sans-serif`;ctx.textAlign='center';ctx.fillText(flashMsg,W/2,H*0.16)}},50);
+function end(title){playing=false;bank+=coins;save();renderGarage();
+document.getElementById('overTitle').textContent=title;
+document.getElementById('result').innerHTML=`距離 <b>${Math.floor(dist)} 公尺</b>・得分 <b>${score+Math.floor(dist/10)}</b><br>撿到 🪙 ${coins}，已存入金幣銀行（共 ${bank}）<br><span class="small">正式版規則：練習完成＋訂正錯題才解鎖，一天一次，5 分鐘到自動結束。</span>`;
+document.getElementById('over').style.display='flex'}
+function start(){resize();reset();playing=true;last=performance.now();
+document.getElementById('start').style.display='none';document.getElementById('over').style.display='none';
+requestAnimationFrame(frame)}
+document.getElementById('go').onclick=start;
+document.getElementById('again').onclick=start;
+function move(d){if(playing)lane=Math.max(0,Math.min(2,lane+d))}
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});
+let tx=null;
+cv.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+cv.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;
+if(Math.abs(dx)>24)move(dx>0?1:-1);else move(e.changedTouches[0].clientX<innerWidth/2?-1:1);tx=null});
+cv.addEventListener('mousedown',e=>move(e.clientX<innerWidth/2?-1:1));
+resize();
+</script>
+</html>
