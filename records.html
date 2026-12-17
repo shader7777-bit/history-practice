@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>練習紀錄</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f3f4ee;color:#193b39;font:16px/1.6 system-ui,"Noto Sans TC",sans-serif}main{max-width:720px;margin:auto;padding:24px 15px 64px}header{background:#105951;color:#fff;padding:22px;border-radius:22px;margin-bottom:14px}h1{margin:0;font-size:27px}.sub{opacity:.9;margin-top:4px}h2{font-size:19px;margin:22px 0 8px}.card{background:#fff;border:1px solid #c8d6ce;border-radius:16px;padding:6px 16px;margin:10px 0}table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;text-align:left;border-bottom:1px solid #e4ebe6}tr:last-child td{border-bottom:none}th{color:#526862;font-size:13px}.ok{color:#1c7a3d;font-weight:700}.no{color:#b3541e;font-weight:700}.empty{background:#fff;border:1px dashed #c8d6ce;border-radius:16px;padding:28px;text-align:center;color:#526862}a.back{display:inline-block;margin:14px 0;padding:9px 18px;border-radius:999px;background:#105951;color:#fff;text-decoration:none;font-weight:700}.coin{color:#b97d10;font-weight:800}</style>
+<main>
+<header><h1>練習紀錄</h1><div class="sub" id="summary">載入中…</div></header>
+<a class="back" href="index.html">← 回練習首頁</a>
+<div id="content"></div>
+<a class="back" href="index.html">← 回練習首頁</a>
+</main>
+<script src="reward.js"></script>
+<script>
+(function(){
+  var data = Reward.load();
+  var esc = Reward.esc;
+  document.getElementById('summary').innerHTML =
+    '金幣餘額 <b>' + data.coins + '</b> 🪙　今日遊戲區：' +
+    (Reward.unlockedToday() ? '<b>已解鎖 🎮</b>' : '尚未解鎖（完成一個單元達 80% 以上）');
+  function fmtDur(sec){
+    sec = Math.round(sec||0);
+    if(sec < 60) return sec + ' 秒';
+    return Math.floor(sec/60) + ' 分 ' + String(sec%60).padStart(2,'0') + ' 秒';
+  }
+  var dates = {};
+  data.practice.forEach(function(r){ (dates[r.date] = dates[r.date] || {p:[],g:[]}).p.push(r); });
+  data.games.forEach(function(r){ (dates[r.date] = dates[r.date] || {p:[],g:[]}).g.push(r); });
+  var keys = Object.keys(dates).sort().reverse();
+  var el = document.getElementById('content');
+  if(!keys.length){
+    el.innerHTML = '<div class="empty">還沒有紀錄。<br>完成一個單元練習（正確率達 80% 以上）就能賺金幣、解鎖遊戲！</div>';
+    return;
+  }
+  el.innerHTML = keys.map(function(date){
+    var d = dates[date];
+    var html = '<h2>' + esc(date) + (date === Reward.todayStr() ? '（今天）' : '') + '</h2>';
+    if(d.p.length){
+      html += '<div class="card"><table><tr><th>時間</th><th>單元</th><th>正確率</th><th>花費時間</th><th>金幣</th></tr>' +
+        d.p.slice().reverse().map(function(r){
+          return '<tr><td>' + esc(r.time) + '</td><td>' + esc(r.unit) + '</td>' +
+            '<td class="' + (r.accuracy >= 80 ? 'ok' : 'no') + '">' + r.accuracy + '%</td>' +
+            '<td>' + fmtDur(r.durationSec) + '</td>' +
+            '<td class="coin">' + (r.coins > 0 ? '+' + r.coins : '0') + '</td></tr>';
+        }).join('') + '</table></div>';
+    }
+    if(d.g.length){
+      html += '<div class="card"><table><tr><th>時間</th><th>遊戲</th><th>分數／名次</th><th>消費金幣</th></tr>' +
+        d.g.slice().reverse().map(function(r){
+          return '<tr><td>' + esc(r.time) + '</td><td>' + esc(r.game) + '</td>' +
+            '<td>' + esc(r.result || '—') + '</td>' +
+            '<td class="coin">-' + r.coins + '</td></tr>';
+        }).join('') + '</table></div>';
+    }
+    return html;
+  }).join('');
+})();
+</script></body></html>

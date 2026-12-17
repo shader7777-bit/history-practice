@@ -163,4 +163,39 @@ function report(){
 }
 home()
 
-</script></html>
+</script>
+<script src="reward.js"></script>
+<script>
+/* 遊戲獎勵結算接入（不改原練習邏輯） */
+(function(){
+  var sess=null;
+  var _start=start, _answer=answer, _result=result;
+  start=function(i){ sess={t0:Date.now(),attempts:{},round:i,recorded:false}; _start(i); sess.ids=ids(i); };
+  answer=function(v){
+    var s=rounds[r], a=s&&s.card;
+    if(sess && a && !a.done && a.open && sess.ids && sess.ids.indexOf(a.id)>=0 && !(a.id in sess.attempts)){
+      sess.attempts[a.id]=(v===0 && !a.guess && !a.help);
+    }
+    _answer(v);
+  };
+  result=function(){
+    _result();
+    if(!sess || sess.recorded || !sess.ids || !sess.ids.length) return;
+    if(!complete(sess.round)) return;
+    if(!Object.keys(sess.attempts).length) return;
+    sess.recorded=true;
+    var recs=rounds[sess.round].rec;
+    var clean=sess.ids.filter(function(i){
+      return (i in sess.attempts) ? sess.attempts[i] : !!(recs[i]&&recs[i].first);
+    }).length;
+    var result2=Reward.recordPractice({
+      unitId:'geo-unit5', unitLabel:'地理第五單元 第'+(sess.round+1)+'回',
+      accuracy:clean/sess.ids.length*100,
+      durationSec:(Date.now()-sess.t0)/1000
+    });
+    var rr=sess.round;
+    Reward.showBanner(document.getElementById('app'), result2, function(){ reset(rr); });
+  };
+})();
+</script>
+</html>

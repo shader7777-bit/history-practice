@@ -160,4 +160,43 @@ function reveal(h){active.reveal(h)}
 function report(){active.report()}
 function fresh(){active.fresh()}
 menu()
-</script></body></html>
+</script>
+<script src="reward.js"></script>
+<script>
+/* 遊戲獎勵結算接入（DOM 觀察，不改原練習邏輯） */
+(function(){
+  var UNIT_ID='bio-5-1', UNIT_LABEL='生物5-1';
+  var t0=null, answerClicks=0, recordedKey=null;
+  document.addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('button'):null;
+    if(!b) return;
+    var t=b.textContent||'';
+    if(b.closest('#opts')||b.closest('#choices')){ answerClicks++; return; }
+    if(/開始|繼續|下一回|進階|初階|重做|接著/.test(t)){ t0=Date.now(); answerClicks=0; recordedKey=null; }
+  },true);
+  function check(){
+    var app=document.getElementById('app');
+    if(!app||!t0||answerClicks<1) return;
+    var text=app.textContent||'';
+    var m=text.match(/第\s*(\d+)\s*回完成[\s\S]*?首次獨立答對\s*(\d+)\s*\/\s*10/);
+    var label=null, acc=null, key=null;
+    if(m){ label=UNIT_LABEL+' 初階第'+m[1]+'回'; acc=+m[2]/10*100; key='basic'+m[1]+'|'+m[2]; }
+    else{
+      var d=text.match(/12 個觀念全部過關[\s\S]*?第一次獨立答對\s*(\d+)\s*\/\s*12/);
+      if(d){ label=UNIT_LABEL+' 進階'; acc=+d[1]/12*100; key='deep|'+d[1]; }
+    }
+    if(!label||recordedKey===key) return;
+    recordedKey=key;
+    var result=Reward.recordPractice({
+      unitId:UNIT_ID, unitLabel:label, accuracy:acc,
+      durationSec:(Date.now()-t0)/1000
+    });
+    Reward.showBanner(app, result, function(){
+      var btns=app.querySelectorAll('button');
+      for(var i=0;i<btns.length;i++){ if(/重做/.test(btns[i].textContent)){ btns[i].click(); return; } }
+    });
+  }
+  new MutationObserver(check).observe(document.getElementById('app'),{childList:true,subtree:true});
+})();
+</script>
+</body></html>

@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方塊科技俄羅斯方塊</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#04070f;
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif; }
+  body { display:flex; align-items:center; justify-content:center; }
+  canvas { display:block; max-width:100vw; max-height:100vh; width:auto; height:auto;
+    border-radius:14px; box-shadow:0 24px 70px rgba(0,0,0,.55); cursor:pointer; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1000" height="700"></canvas>
+<script>
+"use strict";
+/* ============================================================
+   方塊科技俄羅斯方塊 — 單一 HTML 原型（原創美術，Canvas 繪製）
+   7-bag 隨機 / 隨機模式與科技主題 / 麥塊式方塊像素夥伴
+   ============================================================ */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const W = 1000, H = 700;
+const COLS = 10, ROWS = 20, CELL = 29;
+const BX = 355, BY = 72;               // 棋盤左上角
+const BW = COLS * CELL, BH = ROWS * CELL;
+
+/* ---------- 角色顏色（與其他遊戲共用 localStorage key） ---------- */
+const CHAR_COLORS = [
+  { id:"mint",   name:"薄荷綠", main:"#4fd1a5", dark:"#2a9d7c", light:"#a7ecd4", belly:"#eafff5" },
+  { id:"pink",   name:"櫻花粉", main:"#ff8fb5", dark:"#e05c8a", light:"#ffc7da", belly:"#fff0f5" },
+  { id:"sky",    name:"天空藍", main:"#5ab8ff", dark:"#2f83d6", light:"#b3e0ff", belly:"#eaf7ff" },
+  { id:"sunny",  name:"陽光黃", main:"#ffc94d", dark:"#e09a1f", light:"#ffe3a1", belly:"#fff7dd" },
+  { id:"grape",  name:"葡萄紫", main:"#b18cff", dark:"#7d55d6", light:"#dcc9ff", belly:"#f4eeff" },
+  { id:"peach",  name:"蜜桃橘", main:"#ff9e64", dark:"#e06f35", light:"#ffc9a3", belly:"#fff1e6" }
+];
+let charIdx = 0;
+try {
+  const saved = localStorage.getItem("gameCharColor");
+  const alias = {"#4fd68a":"mint","#35c759":"mint","#ff8fb5":"pink","#ff7ac6":"pink","#4db6f2":"sky","#3b82f6":"sky","#ffd23e":"sunny","#ffb020":"sunny","#b388ff":"grape","#a855f7":"grape","#ff8a5c":"peach","#ff5d5d":"peach"};
+  const found = CHAR_COLORS.findIndex(c => c.id === saved || c.id === alias[String(saved).toLowerCase()] || c.main.toLowerCase() === String(saved).toLowerCase());
+  if (found >= 0) charIdx = found;
+} catch (e) { /* localStorage 不可用時用預設色 */ }
+function saveCharColor() {
+  try { localStorage.setItem("gameCharColor", CHAR_COLORS[charIdx].id); } catch (e) {}
+}
+
+/* ---------- 背景主題（隨機抽選，至少 4 種） ---------- */
+const THEMES = [
+  { name:"霓虹電路", top:"#030712", bottom:"#0a1a33", accent:"#22d3ee", panel:"rgba(6,18,36,.88)",
+    board:"#04101f", grid:"rgba(34,211,238,.14)", text:"#e8fbff", sub:"#8fd8f2", deco:"#67e8f9" },
+  { name:"量子藍核", top:"#020617", bottom:"#172554", accent:"#60a5fa", panel:"rgba(8,20,48,.88)",
+    board:"#050f2b", grid:"rgba(96,165,250,.15)", text:"#eff6ff", sub:"#a9c8ff", deco:"#93c5fd" },
+  { name:"矩陣綠碼", top:"#02120a", bottom:"#052e1b", accent:"#34d399", panel:"rgba(4,32,20,.88)",
+    board:"#031a10", grid:"rgba(52,211,153,.15)", text:"#ecfdf5", sub:"#8fe3c0", deco:"#6ee7b7" },
+  { name:"熔核橙焰", top:"#160802", bottom:"#3a1403", accent:"#fb923c", panel:"rgba(40,18,4,.88)",
+    board:"#1d0c02", grid:"rgba(251,146,60,.15)", text:"#fff7ed", sub:"#ffcf9e", deco:"#fdba74" },
+  { name:"紫電晶片", top:"#0d0218", bottom:"#2a0a4a", accent:"#c084fc", panel:"rgba(28,8,52,.88)",
+    board:"#150430", grid:"rgba(192,132,252,.15)", text:"#faf5ff", sub:"#d8b4fe", deco:"#e9d5ff" }
+];
+
+/* ---------- 遊戲模式（隨機抽選或手動選） ---------- */
+const MODES = [
+  { id:"classic",  name:"經典模式",   desc:"標準規則，5 分鐘慢慢疊，越疊越快！", time:300, scoreMul:1, speedMul:1 },
+  { id:"obstacle", name:"障礙行模式", desc:"底部預置 4 行障礙，先挖洞清掉它們！", time:300, scoreMul:1, speedMul:1 },
+  { id:"rush",     name:"限時衝分",   desc:"只有 3 分鐘！計分加倍，但下落超快！", time:180, scoreMul:2, speedMul:0.55 }
+];
+let modeIdx = 0, themeIdx = 0;
+function randomDraw() {
+  // 每次抽選盡量與上次不同，讓孩子覺得「這次不一樣」
+  let m, t;
+  do { m = Math.floor(Math.random() * MODES.length); } while (MODES.length > 1 && m === modeIdx && Math.random() < 0.8);
+  do { t = Math.floor(Math.random() * THEMES.length); } while (THEMES.length > 1 && t === themeIdx && Math.random() < 0.8);
+  modeIdx = m; themeIdx = t;
+}
+randomDraw();
+const theme = () => THEMES[themeIdx];
+const mode  = () => MODES[modeIdx];
+
+/* ---------- 方塊定義 ---------- */
+const SHAPES = {
+  I: [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+  O: [[1,1],[1,1]],
+  T: [[0,1,0],[1,1,1],[0,0,0]],
+  S: [[0,1,1],[1,1,0],[0,0,0]],
+  Z: [[1,1,0],[0,1,1],[0,0,0]],
+  J: [[1,0,0],[1,1,1],[0,0,0]],
+  L: [[0,0,1],[1,1,1],[0,0,0]]
+};
+const PIECE_COLORS = {
+  I:{main:"#2fd4e8",dark:"#1493ad",light:"#a5f0fa"},
+  O:{main:"#ffd23e",dark:"#d99e12",light:"#ffefa3"},
+  T:{main:"#b06fe8",dark:"#7d3fc2",light:"#e0c2ff"},
+  S:{main:"#52d273",dark:"#2b9e4b",light:"#b0f2c0"},
+  Z:{main:"#ff5c6c",dark:"#c92e40",light:"#ffb3ba"},
+  J:{main:"#4a8cff",dark:"#2b5cc9",light:"#b3ccff"},
+  L:{main:"#ff9435",dark:"#cf650e",light:"#ffd0a3"},
+  X:{main:"#8a8fa8",dark:"#565b73",light:"#c6cbdd"}   // 障礙塊
+};
+const TYPES = ["I","O","T","S","Z","J","L"];
+
+/* ---------- 遊戲狀態 ---------- */
+let state = "start";           // start | playing | paused | over
+let board = [];
+let cur = null;                // {type, shape, x, y}
+let queue = [], holdType = null, canHold = true;
+let score = 0, lines = 0, level = 1, combo = -1, maxCombo = 0;
+let timeLeft = 300, elapsed = 0;
+let dropAcc = 0, lockTimer = 0, lockResets = 0;
+let clearing = null;           // {rows:[], t, dur}
+let particles = [], floaters = [];
+let reaction = { type:"idle", t:0, dur:0 };
+let banner = { text:"", sub:"", t:0, dur:0 };
+let overReason = "";
+/* 提早結束免費重玩：第一局 3 分鐘內結束才有，只限一次 */
+const FREE_REPLAY_LIMIT = 180;
+let sessionGameNumber = 0;          // 1=第一局，2=免費重玩局
+let freeReplayAvailable = false;
+let freeReplayUsed = false;
+let lastRunSeconds = 0;
+let sessionScores = [];
+function isFreeReplayEligible(seconds, gameNumber) {
+  return gameNumber === 1 && seconds < FREE_REPLAY_LIMIT;
+}
+function fmtRunTime(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  return Math.floor(sec / 60) + " 分 " + String(sec % 60).padStart(2, "0") + " 秒";
+}
+let muted = false;
+let high = 0, newRecord = false;
+try {
+  // 損壞值（負數、"12abc"、超大數）一律視為無紀錄，避免最高分顯示異常
+  const n = Number(localStorage.getItem("tetrisHigh"));
+  if (Number.isFinite(n) && n > 0) high = Math.min(99999999, Math.floor(n));
+} catch (e) {}
+
+function emptyBoard() {
+  return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+}
+board = emptyBoard();
+
+/* ---------- 7-bag 隨機 ---------- */
+function refillBag() {
+  const bag = TYPES.slice();
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  queue.push(...bag);
+}
+function ensureQueue() { while (queue.length < 7) refillBag(); }
+
+/* ---------- 音效（WebAudio 合成） ---------- */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx && typeof window !== "undefined") {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) { try { audioCtx = new AC(); } catch (e) { audioCtx = null; } }
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    const p = audioCtx.resume();
+    if (p && p.catch) p.catch(() => {});
+  }
+}
+function tone(freq, dur, type, vol, delay) {
+  if (muted || !audioCtx) return;
+  const t0 = audioCtx.currentTime + (delay || 0);
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type || "sine"; osc.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(vol || 0.12, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+const sfx = {
+  move()   { tone(220, 0.05, "triangle", 0.05); },
+  rotate() { tone(330, 0.07, "triangle", 0.07); },
+  lock()   { tone(140, 0.12, "sine", 0.16); },
+  hard()   { tone(90, 0.18, "sine", 0.22); tone(60, 0.22, "triangle", 0.14, 0.02); },
+  hold()   { tone(440, 0.09, "triangle", 0.09); tone(587, 0.1, "triangle", 0.09, 0.07); },
+  clear(n) { [523,659,784,1047].slice(0, 2 + n).forEach((f,i) => tone(f, 0.16, "triangle", 0.12, i * 0.06)); },
+  tetris() { [523,659,784,1047,1319,1568].forEach((f,i) => tone(f, 0.22, "square", 0.07, i * 0.07)); },
+  level()  { [392,523,659].forEach((f,i) => tone(f, 0.14, "triangle", 0.1, i * 0.07)); },
+  over()   { [392,330,262,196].forEach((f,i) => tone(f, 0.3, "triangle", 0.12, i * 0.18)); },
+  start()  { [262,392,523,659].forEach((f,i) => tone(f, 0.15, "triangle", 0.11, i * 0.08)); }
+};
+
+/* ---------- 核心邏輯 ---------- */
+function collides(shape, px, py) {
+  for (let r = 0; r < shape.length; r++)
+    for (let c = 0; c < shape[r].length; c++) {
+      if (!shape[r][c]) continue;
+      const x = px + c, y = py + r;
+      if (x < 0 || x >= COLS || y >= ROWS) return true;
+      if (y >= 0 && board[y][x]) return true;
+    }
+  return false;
+}
+function spawn(type) {
+  const shape = SHAPES[type].map(row => row.slice());
+  const x = Math.floor((COLS - shape[0].length) / 2);
+  const y = type === "I" ? -1 : 0;
+  cur = { type, shape, x, y };
+  dropAcc = 0; lockTimer = 0; lockResets = 0;
+  if (collides(shape, x, y)) gameOver("疊到頂啦！", true);
+}
+function spawnNext() {
+  ensureQueue();
+  canHold = true;
+  spawn(queue.shift());
+  ensureQueue();
+}
+function calcLevel() {
+  const base = 1 + Math.floor(lines / 10) + Math.floor(elapsed / 75);
+  return base + (mode().id === "rush" ? 3 : 0);
+}
+function dropInterval() {
+  const base = Math.max(45, 780 * Math.pow(0.82, level - 1));
+  return Math.max(35, base * mode().speedMul);
+}
+function setReaction(type, dur) { reaction = { type, t: 0, dur: dur || 0.9 }; }
+function addFloater(text, x, y, color, size) {
+  floaters.push({ text, x, y, color: color || "#fff", size: size || 30, t: 0, dur: 1.4 });
+}
+function burst(cx, cy, color, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = (0.3 + Math.random() * 0.7) * (speed || 260);
+    particles.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120,
+      life: 0, dur: 0.55 + Math.random() * 0.6, r: 2.5 + Math.random() * 4, color });
+  }
+}
+
+function startGame(isFreeReplay) {
+  if (state === "playing" || state === "paused") return;  // 連按開始不重開本局
+  ensureAudio();
+  softHeld = false;
+  newRecord = false;
+  if (isFreeReplay) {
+    /* 免費重玩局重新計時 5 分鐘：不抽 3 分鐘的限時衝分模式 */
+    if (mode().time < 300) modeIdx = Math.floor(Math.random() * 2);
+    sessionGameNumber = 2;
+    freeReplayUsed = true;
+    freeReplayAvailable = false;
+  } else {
+    sessionGameNumber = 1;
+    freeReplayUsed = false;
+    freeReplayAvailable = false;
+    sessionScores = [];
+  }
+  board = emptyBoard();
+  if (mode().id === "obstacle") {
+    // 底部 4 行障礙：每行隨機留 2~3 個洞
+    for (let r = ROWS - 4; r < ROWS; r++) {
+      const holes = new Set();
+      const holeCount = 2 + Math.floor(Math.random() * 2);
+      while (holes.size < holeCount) holes.add(Math.floor(Math.random() * COLS));
+      for (let c = 0; c < COLS; c++) if (!holes.has(c)) board[r][c] = "X";
+    }
+  }
+  queue = []; ensureQueue();
+  holdType = null; canHold = true;
+  score = 0; lines = 0; combo = -1; maxCombo = 0;
+  elapsed = 0; timeLeft = mode().time;
+  level = calcLevel();
+  clearing = null; particles = []; floaters = [];
+  state = "playing";
+  banner = { text: mode().name, sub: "主題：" + theme().name, t: 0, dur: 2.2 };
+  setReaction("cheer", 1.1);
+  spawnNext();
+  sfx.start();
+}
+function gameOver(reason, toppedOut) {
+  if (state === "over") return;   // 結算只觸發一次
+  state = "over";
+  overReason = reason;
+  softHeld = false;
+  if (clearing) {
+    // 時間到時消行動畫還沒播完：分數已計入，消行數/棋盤也要一併結算
+    const n = clearing.rows.length;
+    board = board.filter((_, r) => !clearing.rows.includes(r));
+    while (board.length < ROWS) board.unshift(Array(COLS).fill(null));
+    lines += n;
+    clearing = null;
+    level = calcLevel();
+  }
+  lastRunSeconds = elapsed;
+  sessionScores[sessionGameNumber - 1] = score;
+  // 只有「3 分鐘內疊頂」才給免費重玩；時間到結算（撐滿 3/5 分鐘）不給，
+  // 也避免限時衝分 elapsed 浮點誤差略小於 180 時誤給
+  freeReplayAvailable = !!toppedOut && isFreeReplayEligible(lastRunSeconds, sessionGameNumber) && !freeReplayUsed;
+  cur = null;
+  newRecord = score > high;
+  if (newRecord) {
+    high = score;
+    try { localStorage.setItem("tetrisHigh", String(high)); } catch (e) {}
+  }
+  setReaction("surprise", 1.6);
+  sfx.over();
+}
+
+function tryMove(dx) {
+  if (!cur || collides(cur.shape, cur.x + dx, cur.y)) return false;
+  cur.x += dx;
+  if (collides(cur.shape, cur.x, cur.y + 1) && lockResets < 12) { lockTimer = 0; lockResets++; }
+  sfx.move();
+  return true;
+}
+function rotate(dir) {
+  if (!cur || cur.type === "O") return;
+  const s = cur.shape, n = s.length;
+  const rot = Array.from({ length: n }, () => Array(n).fill(0));
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++)
+      rot[r][c] = dir > 0 ? s[n - 1 - c][r] : s[c][n - 1 - r];
+  // 簡化踢牆（wall kick）
+  const kicks = [[0,0],[-1,0],[1,0],[-2,0],[2,0],[0,-1],[-1,-1],[1,-1],[0,1]];
+  for (const [kx, ky] of kicks) {
+    if (!collides(rot, cur.x + kx, cur.y + ky)) {
+      cur.shape = rot; cur.x += kx; cur.y += ky;
+      if (collides(cur.shape, cur.x, cur.y + 1) && lockResets < 12) { lockTimer = 0; lockResets++; }
+      sfx.rotate();
+      return;
+    }
+  }
+}
+function dropY() {  // 硬降落點計算（不顯示提示）
+  let y = cur.y;
+  while (!collides(cur.shape, cur.x, y + 1)) y++;
+  return y;
+}
+function hardDrop() {
+  if (!cur) return;
+  const gy = dropY(), dist = gy - cur.y;
+  cur.y = gy;
+  score += dist * 2;
+  // 落地塵土粒子
+  for (let r = 0; r < cur.shape.length; r++)
+    for (let c = 0; c < cur.shape[r].length; c++)
+      if (cur.shape[r][c])
+        burst(BX + (cur.x + c + 0.5) * CELL, BY + (cur.y + r + 1) * CELL,
+              PIECE_COLORS[cur.type].light, 3, 150);
+  sfx.hard();
+  lockPiece();
+}
+function softStep() {
+  if (!cur) return;
+  if (!collides(cur.shape, cur.x, cur.y + 1)) { cur.y++; score += 1; dropAcc = 0; }
+}
+function doHold() {
+  if (!cur || !canHold) return;
+  const t = cur.type;
+  canHold = false;
+  sfx.hold();
+  if (holdType === null) { holdType = t; ensureQueue(); spawn(queue.shift()); ensureQueue(); }
+  else { const swap = holdType; holdType = t; spawn(swap); }
+}
+function lockPiece() {
+  if (!cur) return;
+  let aboveTop = false;
+  for (let r = 0; r < cur.shape.length; r++)
+    for (let c = 0; c < cur.shape[r].length; c++) {
+      if (!cur.shape[r][c]) continue;
+      const x = cur.x + c, y = cur.y + r;
+      if (y < 0) aboveTop = true;
+      else board[y][x] = cur.type;
+    }
+  cur = null;
+  sfx.lock();
+  if (aboveTop) { gameOver("疊到頂啦！", true); return; }
+
+  const full = [];
+  for (let r = 0; r < ROWS; r++) if (board[r].every(v => v)) full.push(r);
+
+  if (full.length === 0) {
+    combo = -1;
+    // 疊太高時夥伴驚訝提醒
+    let top = ROWS;
+    for (let r = 0; r < ROWS; r++) if (board[r].some(v => v)) { top = r; break; }
+    if (top <= 5) setReaction("surprise", 0.9);
+    spawnNext();
+    return;
+  }
+  // 消行：先閃光 + 粒子，稍後才塌陷
+  combo++;
+  maxCombo = Math.max(maxCombo, combo);
+  const n = full.length;
+  const basePts = [0, 100, 300, 500, 800][n] * level;
+  const comboPts = combo > 0 ? 50 * combo * level : 0;
+  const gained = (basePts + comboPts) * mode().scoreMul;
+  score += gained;
+  const midY = BY + (full[0] + n / 2) * CELL;
+  for (const r of full)
+    for (let c = 0; c < COLS; c++)
+      burst(BX + (c + 0.5) * CELL, BY + (r + 0.5) * CELL,
+            PIECE_COLORS[board[r][c]].main, 5, n === 4 ? 380 : 260);
+  if (n === 4) {
+    addFloater("TETRIS! +" + gained, BX + BW / 2, midY - 30, "#ffd23e", 44);
+    setReaction("cheer", 1.4);
+    sfx.tetris();
+  } else {
+    addFloater("+" + gained, BX + BW / 2, midY - 16, "#ffffff", 30);
+    setReaction(combo >= 2 ? "cheer" : "jump", 1.0);
+    sfx.clear(n);
+  }
+  if (combo >= 1) addFloater(combo + " 連擊 COMBO!", BX + BW / 2, midY + 26, theme().accent, 28);
+  clearing = { rows: full, t: 0, dur: 0.30 };
+}
+function finishClear() {
+  const n = clearing.rows.length;
+  const oldLevel = level;
+  board = board.filter((_, r) => !clearing.rows.includes(r));
+  while (board.length < ROWS) board.unshift(Array(COLS).fill(null));
+  lines += n;
+  clearing = null;
+  level = calcLevel();
+  if (level > oldLevel) {
+    addFloater("LEVEL UP! Lv." + level, BX + BW / 2, BY + 120, theme().accent, 34);
+    sfx.level();
+  }
+  spawnNext();
+}
+
+/* ---------- 更新 ---------- */
+let softHeld = false;
+function update(dt) {
+  if (state === "paused") return;   // 暫停時計時、粒子、浮字、橫幅全凍結
+  // 粒子與浮字在其他狀態都更新
+  for (const p of particles) {
+    p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 620 * dt;
+  }
+  particles = particles.filter(p => p.life < p.dur);
+  for (const f of floaters) { f.t += dt; f.y -= 42 * dt; }
+  floaters = floaters.filter(f => f.t < f.dur);
+  if (reaction.t < reaction.dur) reaction.t += dt;
+  if (banner.t < banner.dur) banner.t += dt;
+
+  if (state !== "playing") return;
+
+  elapsed += dt;
+  timeLeft -= dt;
+  const oldLevel = level;
+  level = calcLevel();
+  if (level > oldLevel && !clearing) {
+    addFloater("LEVEL UP! Lv." + level, BX + BW / 2, BY + 120, theme().accent, 34);
+    sfx.level();
+  }
+  if (timeLeft <= 0) { timeLeft = 0; gameOver("時間到！結算囉"); return; }
+  if (timeLeft <= 30 && timeLeft + dt > 30) {
+    addFloater("剩 30 秒！", BX + BW / 2, BY + 170, "#ff8f8f", 34);
+    setReaction("surprise", 1.0);
+  }
+
+  if (clearing) {
+    clearing.t += dt;
+    if (clearing.t >= clearing.dur) finishClear();
+    return;
+  }
+  if (!cur) return;
+
+  const grounded = collides(cur.shape, cur.x, cur.y + 1);
+  if (grounded) {
+    lockTimer += dt;
+    const lockDelay = mode().id === "rush" ? 0.35 : 0.45;
+    if (lockTimer >= lockDelay) lockPiece();
+    return;
+  }
+  lockTimer = 0;
+  dropAcc += dt * 1000;
+  const interval = softHeld ? 28 : dropInterval();
+  while (dropAcc >= interval) {
+    dropAcc -= interval;
+    if (!collides(cur.shape, cur.x, cur.y + 1)) {
+      cur.y++;
+      if (softHeld) score += 1;
+    } else break;
+  }
+}
+
+/* ---------- 繪圖工具 ---------- */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function text(str, x, y, size, color, align, weight) {
+  ctx.font = (weight || "bold") + " " + size + "px 'Consolas','SF Mono','PingFang TC','Microsoft JhengHei','Noto Sans TC',monospace";
+  ctx.fillStyle = color;
+  ctx.textAlign = align || "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(str, x, y);
+}
+function drawBlock(px, py, size, type, alpha) {
+  const col = PIECE_COLORS[type];
+  const pad = Math.max(1, size * 0.045), s = size - pad * 2;
+  ctx.save();
+  ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+  const g = ctx.createLinearGradient(px, py, px + size, py + size);
+  g.addColorStop(0, col.light); g.addColorStop(0.45, col.main); g.addColorStop(1, col.dark);
+  rr(px + pad, py + pad, s, s, size * 0.18);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,.28)"; ctx.lineWidth = 1; ctx.stroke();
+  // 立體光澤
+  rr(px + pad + s * 0.12, py + pad + s * 0.08, s * 0.76, s * 0.34, s * 0.16);
+  ctx.fillStyle = "rgba(255,255,255,.38)"; ctx.fill();
+  rr(px + pad + s * 0.18, py + pad + s * 0.52, s * 0.64, s * 0.36, s * 0.14);
+  ctx.fillStyle = "rgba(255,255,255,.13)"; ctx.fill();
+  if (type === "X") {  // 障礙塊裂紋
+    ctx.strokeStyle = "rgba(30,32,48,.55)"; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(px + size * 0.25, py + size * 0.2);
+    ctx.lineTo(px + size * 0.5, py + size * 0.5);
+    ctx.lineTo(px + size * 0.38, py + size * 0.8);
+    ctx.moveTo(px + size * 0.5, py + size * 0.5);
+    ctx.lineTo(px + size * 0.78, py + size * 0.68);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawMiniPiece(type, cx, cy, cell, alpha) {
+  if (!type) return;
+  const shape = SHAPES[type];
+  let minR = 9, maxR = -1, minC = 9, maxC = -1;
+  shape.forEach((row, r) => row.forEach((v, c) => {
+    if (v) { minR = Math.min(minR, r); maxR = Math.max(maxR, r);
+             minC = Math.min(minC, c); maxC = Math.max(maxC, c); }
+  }));
+  const w = (maxC - minC + 1) * cell, h = (maxR - minR + 1) * cell;
+  shape.forEach((row, r) => row.forEach((v, c) => {
+    if (v) drawBlock(cx - w / 2 + (c - minC) * cell, cy - h / 2 + (r - minR) * cell, cell, type, alpha);
+  }));
+}
+
+/* ---------- 麥塊式方塊像素夥伴（Canvas 原創繪製） ---------- */
+function pxRect(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+function drawDino(cx, groundY, scale, now) {
+  const col = CHAR_COLORS[charIdx];
+  const active = reaction.t < reaction.dur;
+  const p = active ? reaction.t / reaction.dur : 0;
+  let jump = 0, armUp = 0;
+  if (active && (reaction.type === "jump" || reaction.type === "cheer"))
+    jump = Math.abs(Math.sin(p * Math.PI * (reaction.type === "cheer" ? 2 : 1))) * 40;
+  if (active && reaction.type === "cheer") armUp = Math.sin(p * Math.PI);
+  const bob = active ? 0 : Math.round(Math.sin(now * 2.4) * 2);
+  const surprised = active && reaction.type === "surprise";
+  const happy = active && reaction.type === "cheer";
+  const skin = "#f2c184", skinD = "#d99a5b", hair = "#5b3a1e", pants = "#2b4c9b", pantsD = "#1e3570";
+
+  // 地面像素影子
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.fillRect(cx - (54 - jump * 0.3) * scale, groundY + 2 * scale, (108 - jump * 0.6) * scale, 9 * scale);
+
+  ctx.save();
+  ctx.translate(cx, groundY - jump * scale + bob * scale);
+  ctx.scale(scale, scale);
+  ctx.imageSmoothingEnabled = false;
+
+  // 腿（方塊褲管）與鞋
+  const legSwing = happy ? Math.sin(now * 16) * 7 : 0;
+  pxRect(-30, -52 + Math.max(0, legSwing), 24, 44, pants);
+  pxRect(6, -52 + Math.max(0, -legSwing), 24, 44, pantsD);
+  pxRect(-34, -12 + Math.max(0, legSwing), 30, 12, "#3a3f4a");   // 鞋
+  pxRect(4, -12 + Math.max(0, -legSwing), 30, 12, "#2b2f38");
+  pxRect(-34, -12 + Math.max(0, legSwing), 30, 4, "#e8edf5");
+  pxRect(4, -12 + Math.max(0, -legSwing), 30, 4, "#cfd8e6");
+
+  // 身體（角色色外套，方塊感＋像素拉鍊/口袋）
+  pxRect(-36, -112, 72, 62, col.main);
+  pxRect(-36, -112, 72, 10, col.light);
+  pxRect(24, -112, 12, 62, col.dark);
+  pxRect(-4, -112, 8, 62, col.belly);                 // 拉鍊門襟
+  pxRect(-2, -104, 4, 46, "#39415e");                 // 拉鍊
+  pxRect(-30, -74, 18, 14, col.dark);                 // 口袋
+  pxRect(14, -74, 18, 14, col.dark);
+  pxRect(-36, -58, 72, 8, col.dark);                  // 下擺
+
+  // 手臂（方塊袖＋方塊手，歡呼舉高揮動）
+  const wave = happy ? Math.sin(now * 18) * 0.4 : 0;
+  ctx.save(); ctx.translate(36, -106); ctx.rotate(-0.18 - armUp * 2.5 + wave);
+  pxRect(0, -10, 20, 48, col.main); pxRect(0, -10, 20, 10, col.light);
+  pxRect(1, 38, 18, 18, skin); ctx.restore();
+  ctx.save(); ctx.translate(-36, -106); ctx.rotate(0.18 + armUp * 2.5 - wave);
+  pxRect(-20, -10, 20, 48, col.dark);
+  pxRect(-19, 38, 18, 18, skinD); ctx.restore();
+
+  // 頭（大方塊頭＋像素臉）
+  pxRect(-38, -188, 76, 76, skin);
+  pxRect(26, -188, 12, 76, skinD);                    // 右側陰影
+  pxRect(-38, -188, 76, 20, hair);                    // 頭髮上蓋
+  pxRect(-38, -188, 14, 44, hair);                    // 左側髮
+  pxRect(24, -188, 14, 34, hair);                     // 右側髮
+  pxRect(-24, -168, 14, 8, hair);                     // 瀏海像素缺口
+  pxRect(8, -168, 16, 8, hair);
+  pxRect(-38, -188, 76, 6, "#7a4e28");                // 髮頂高光
+  // 耳機（科技風）
+  pxRect(-46, -158, 10, 30, "#1f2733"); pxRect(36, -158, 10, 30, "#1f2733");
+  pxRect(-46, -158, 10, 8, col.main); pxRect(36, -158, 10, 8, col.main);
+  pxRect(-40, -196, 80, 8, "#1f2733");
+
+  // 眼睛（像素方塊眼）
+  if (happy) {                                        // ^ ^ 開心眼
+    pxRect(-24, -142, 16, 5, "#26303a"); pxRect(-24, -147, 5, 5, "#26303a"); pxRect(-13, -147, 5, 5, "#26303a");
+    pxRect(10, -142, 16, 5, "#26303a"); pxRect(10, -147, 5, 5, "#26303a"); pxRect(21, -147, 5, 5, "#26303a");
+  } else {
+    const eh = surprised ? 18 : 14;
+    pxRect(-24, -150, 16, eh, "#ffffff"); pxRect(10, -150, 16, eh, "#ffffff");
+    pxRect(-17, -146, 8, surprised ? 10 : 9, "#26303a");
+    pxRect(17, -146, 8, surprised ? 10 : 9, "#26303a");
+    pxRect(-15, -145, 3, 3, "#ffffff"); pxRect(19, -145, 3, 3, "#ffffff");
+  }
+  // 眉毛 / 鼻子 / 腮紅（像素塊）
+  pxRect(-24, -156, 16, 4, hair); pxRect(10, -156, 16, 4, hair);
+  pxRect(-3, -134, 7, 10, skinD);
+  pxRect(-32, -128, 12, 7, "rgba(255,130,160,.75)");
+  pxRect(22, -128, 12, 7, "rgba(255,130,160,.75)");
+  // 嘴巴（像素）
+  if (surprised) { pxRect(-7, -122, 14, 14, "#7a3442"); pxRect(-4, -112, 8, 4, "#ff9db0"); }
+  else if (happy) {
+    pxRect(-14, -124, 28, 6, "#7a3442"); pxRect(-10, -118, 20, 8, "#7a3442");
+    pxRect(-14, -124, 28, 4, "#ffffff"); pxRect(-6, -113, 12, 4, "#ff9db0");
+  } else { pxRect(-12, -122, 24, 5, "#8a4b3a"); pxRect(-12, -117, 5, 4, "#8a4b3a"); pxRect(7, -117, 5, 4, "#8a4b3a"); }
+  ctx.restore();
+
+  // 歡呼像素星星（方塊粒子）
+  if (happy) {
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const a = now * 3 + i * (Math.PI * 2 / 6);
+      const sx = cx + Math.cos(a) * 86 * scale, sy = groundY - 160 * scale + Math.sin(a) * 38 * scale;
+      const r = 7 * scale;
+      ctx.fillStyle = i % 2 ? "#ffd23e" : theme().accent;
+      ctx.fillRect(sx - r, sy - r * 0.35, r * 2, r * 0.7);
+      ctx.fillRect(sx - r * 0.35, sy - r, r * 0.7, r * 2);
+    }
+    ctx.restore();
+  }
+}
+
+/* ---------- 背景裝飾 ---------- */
+const decoDots = Array.from({ length: 70 }, (_, i) => ({
+  x: (i * 137.5) % W, y: (i * 89.3) % H, r: 1.2 + (i % 4) * 0.9, ph: i * 0.7
+}));
+function drawBackground(now) {
+  const th = theme();
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, th.top); g.addColorStop(1, th.bottom);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // 科技格線
+  ctx.strokeStyle = th.grid; ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  // 電路走線（直角折線＋節點，依 decoDots 固定生成）
+  ctx.strokeStyle = th.accent; ctx.globalAlpha = 0.20; ctx.lineWidth = 2;
+  for (let i = 0; i < decoDots.length; i += 5) {
+    const d = decoDots[i], nx = decoDots[(i + 7) % decoDots.length];
+    ctx.beginPath();
+    ctx.moveTo(d.x, d.y); ctx.lineTo(nx.x, d.y); ctx.lineTo(nx.x, nx.y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  for (const d of decoDots) {
+    const tw = 0.35 + 0.65 * Math.abs(Math.sin(now * 1.6 + d.ph));
+    ctx.globalAlpha = tw * 0.85;
+    ctx.fillStyle = th.deco;
+    const r = d.r * 1.6;
+    ctx.fillRect(d.x - r / 2, d.y - r / 2, r, r);      // 方形節點
+    ctx.globalAlpha = tw * 0.35;
+    ctx.strokeStyle = th.accent; ctx.lineWidth = 1;
+    ctx.strokeRect(d.x - r, d.y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+  // 掃描光帶
+  const scanY = ((now * 46) % (H + 180)) - 90;
+  const sg = ctx.createLinearGradient(0, scanY - 60, 0, scanY + 60);
+  sg.addColorStop(0, "rgba(255,255,255,0)");
+  sg.addColorStop(0.5, "rgba(255,255,255,.07)");
+  sg.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = sg; ctx.fillRect(0, scanY - 60, W, 120);
+  // 中央光暈
+  const glow = ctx.createRadialGradient(W * 0.5, H * 0.34, 60, W * 0.5, H * 0.34, 560);
+  glow.addColorStop(0, "rgba(255,255,255,.10)"); glow.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+}
+function techFrame(x, y, w, h, cut) {
+  ctx.beginPath();
+  ctx.moveTo(x + cut, y); ctx.lineTo(x + w - cut, y); ctx.lineTo(x + w, y + cut);
+  ctx.lineTo(x + w, y + h - cut); ctx.lineTo(x + w - cut, y + h); ctx.lineTo(x + cut, y + h);
+  ctx.lineTo(x, y + h - cut); ctx.lineTo(x, y + cut);
+  ctx.closePath();
+}
+function panel(x, y, w, h, title) {
+  const th = theme();
+  ctx.save();
+  ctx.shadowColor = th.accent; ctx.shadowBlur = 12;
+  techFrame(x, y, w, h, 14);
+  ctx.fillStyle = th.panel; ctx.fill();
+  ctx.restore();
+  techFrame(x, y, w, h, 14);
+  ctx.strokeStyle = th.accent; ctx.globalAlpha = 0.75; ctx.lineWidth = 2; ctx.stroke();
+  ctx.globalAlpha = 1;
+  // 角落刻度
+  ctx.strokeStyle = th.accent; ctx.lineWidth = 3;
+  [[x + 4, y + 18, x + 4, y + 4, x + 18, y + 4],
+   [x + w - 18, y + 4, x + w - 4, y + 4, x + w - 4, y + 18],
+   [x + 4, y + h - 18, x + 4, y + h - 4, x + 18, y + h - 4],
+   [x + w - 18, y + h - 4, x + w - 4, y + h - 4, x + w - 4, y + h - 18]
+  ].forEach(([x1, y1, x2, y2, x3, y3]) => {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.stroke();
+  });
+  if (title) text("▸ " + title + " ◂", x + w / 2, y + 22, 16, th.accent);
+}
+function fmtTime(s) {
+  s = Math.max(0, Math.ceil(s));
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+
+/* ---------- 主畫面繪製 ---------- */
+function drawGame(now) {
+  const th = theme();
+  drawBackground(now);
+
+  // HUD
+  const hud = [
+    ["剩餘時間", fmtTime(timeLeft), timeLeft <= 30 && state === "playing" ? "#ff8f8f" : th.text],
+    ["分數", String(score), th.text],
+    ["最高分", String(Math.max(high, score)), "#ffd23e"],
+    ["等級", "Lv." + level, th.text],
+    ["消行", String(lines), th.text],
+    ["模式", mode().name, th.accent]
+  ];
+  const hudW = 152, gap = 8, totalW = hud.length * hudW + (hud.length - 1) * gap;
+  hud.forEach(([label, val, color], i) => {
+    const x = (W - totalW) / 2 + i * (hudW + gap);
+    rr(x, 12, hudW, 48, 12);
+    ctx.fillStyle = th.panel; ctx.fill();
+    ctx.strokeStyle = th.accent; ctx.globalAlpha = 0.4; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.globalAlpha = 1;
+    text(label, x + hudW / 2, 26, 13, th.sub);
+    text(val, x + hudW / 2, 46, 21, color);
+  });
+  text(muted ? "🔇 已靜音（M）" : "🔊 音效開（M）", 182, 248, 15, th.sub);
+  text("←→ 移動　↓ 軟降　空白 硬降", 182, 276, 14, th.sub);
+  text("↑/X 順旋　Z 逆旋　C 暫存", 182, 300, 14, th.sub);
+  text("本局用時 " + fmtRunTime(elapsed) + "・第 " + sessionGameNumber + " 局" + (sessionGameNumber === 2 ? "（免費重玩）" : ""), 182, 328, 14, th.accent);
+
+  // 暫存面板 + 方塊夥伴
+  panel(56, BY, 252, 142, "暫存 HOLD（C）");
+  if (holdType) drawMiniPiece(holdType, 182, BY + 88, 26, canHold ? 1 : 0.32);
+  else text("—", 182, BY + 88, 26, th.sub);
+  drawDino(182, 648, 1.18, now);
+  if (combo >= 1 && state === "playing")
+    text(combo + " 連擊！", 182, 392, 26, "#ffd23e");
+
+  // 下一個（預覽 3 個）
+  panel(692, BY, 252, 336, "下一個 NEXT");
+  ensureQueue();
+  for (let i = 0; i < 3; i++) {
+    const cy = BY + 92 + i * 96;
+    if (i > 0) {
+      ctx.strokeStyle = th.grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(716, cy - 48); ctx.lineTo(920, cy - 48); ctx.stroke();
+    }
+    drawMiniPiece(queue[i], 818, cy, i === 0 ? 27 : 22, i === 0 ? 1 : 0.75);
+  }
+  // 模式 / 主題資訊
+  panel(692, BY + 356, 252, 224, "本局設定");
+  text(mode().name, 818, BY + 408, 24, th.accent);
+  text("主題：" + th.name, 818, BY + 442, 18, th.text);
+  text("計分 ×" + mode().scoreMul + "　限時 " + fmtTime(mode().time), 818, BY + 474, 16, th.sub);
+  text("P 暫停　M 靜音", 818, BY + 516, 15, th.sub);
+  text("空白鍵 = 硬降", 818, BY + 544, 15, th.sub);
+
+  // 棋盤
+  ctx.save();
+  ctx.shadowColor = th.accent; ctx.shadowBlur = 22;
+  rr(BX - 6, BY - 6, BW + 12, BH + 12, 14);
+  ctx.fillStyle = th.board; ctx.fill();
+  ctx.restore();
+  rr(BX - 6, BY - 6, BW + 12, BH + 12, 14);
+  ctx.strokeStyle = th.accent; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = th.grid; ctx.lineWidth = 1;
+  for (let c = 1; c < COLS; c++) {
+    ctx.beginPath(); ctx.moveTo(BX + c * CELL, BY); ctx.lineTo(BX + c * CELL, BY + BH); ctx.stroke();
+  }
+  for (let r = 1; r < ROWS; r++) {
+    ctx.beginPath(); ctx.moveTo(BX, BY + r * CELL); ctx.lineTo(BX + BW, BY + r * CELL); ctx.stroke();
+  }
+  // 已落定方塊
+  const clearingRows = clearing ? clearing.rows : [];
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++) {
+      const v = board[r][c];
+      if (!v) continue;
+      drawBlock(BX + c * CELL, BY + r * CELL, CELL, v);
+      if (clearingRows.includes(r)) {
+        const flash = Math.abs(Math.sin((clearing.t / clearing.dur) * Math.PI * 3));
+        ctx.fillStyle = "rgba(255,255,255," + (0.35 + flash * 0.6) + ")";
+        rr(BX + c * CELL + 1, BY + r * CELL + 1, CELL - 2, CELL - 2, 6); ctx.fill();
+      }
+    }
+  // 目前方塊（不顯示落點提示）
+  if (cur && state !== "over") {
+    cur.shape.forEach((row, r) => row.forEach((v, c) => {
+      if (v && cur.y + r >= 0) drawBlock(BX + (cur.x + c) * CELL, BY + (cur.y + r) * CELL, CELL, cur.type);
+    }));
+  }
+
+  drawParticlesAndFloaters();
+
+  // 開局橫幅（模式 / 主題）
+  if (banner.t < banner.dur && state === "playing") {
+    const a = Math.min(1, (banner.dur - banner.t) / 0.5, banner.t / 0.25 + 0.2);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a);
+    rr(BX + BW / 2 - 170, BY + 196, 340, 92, 18);
+    ctx.fillStyle = "rgba(10,8,28,.78)"; ctx.fill();
+    ctx.strokeStyle = th.accent; ctx.lineWidth = 2; ctx.stroke();
+    text(banner.text, BX + BW / 2, BY + 228, 34, "#fff");
+    text(banner.sub, BX + BW / 2, BY + 262, 19, th.accent);
+    ctx.restore();
+  }
+
+  if (state === "paused") overlayPanel("暫停中", ["按 P 繼續遊戲", "按 M 切換音效"], now);
+  if (state === "over") drawGameOver(now);
+}
+function drawParticlesAndFloaters() {
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, 1 - p.life / p.dur);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const f of floaters) {
+    const a = Math.min(1, (f.dur - f.t) / 0.4);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a);
+    ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 6;
+    text(f.text, f.x, f.y, f.size, f.color);
+    ctx.restore();
+  }
+}
+function overlayPanel(title, linesArr, now) {
+  const th = theme();
+  ctx.fillStyle = "rgba(8,6,24,.62)"; ctx.fillRect(0, 0, W, H);
+  rr(W / 2 - 230, H / 2 - 130, 460, 260, 22);
+  ctx.fillStyle = th.panel; ctx.fill();
+  ctx.strokeStyle = th.accent; ctx.lineWidth = 2.5; ctx.stroke();
+  text(title, W / 2, H / 2 - 72, 44, th.text);
+  linesArr.forEach((s, i) => text(s, W / 2, H / 2 - 6 + i * 40, 21, th.sub));
+}
+function drawGameOver(now) {
+  const th = theme();
+  ctx.fillStyle = "rgba(8,6,24,.62)"; ctx.fillRect(0, 0, W, H);
+  rr(W / 2 - 280, 92, 560, 524, 24);
+  ctx.fillStyle = th.panel; ctx.fill();
+  ctx.strokeStyle = th.accent; ctx.lineWidth = 2.5; ctx.stroke();
+  text("遊戲結束", W / 2, 146, 46, th.text);
+  text(overReason, W / 2, 188, 22, th.accent);
+  const rows = [
+    ["本局分數", String(score)],
+    ["最高分", String(high) + (newRecord ? "  ★ 新紀錄！" : "")],
+    ["消行數", String(lines)],
+    ["到達等級", "Lv." + level],
+    ["最高連擊", maxCombo > 0 ? maxCombo + " 連擊" : "—"],
+    ["模式 / 主題", mode().name + " / " + th.name],
+    ["本局用時", fmtRunTime(lastRunSeconds) + "（第 " + sessionGameNumber + " 局）"]
+  ];
+  rows.forEach(([k, v], i) => {
+    const y = 238 + i * 40;
+    text(k, W / 2 - 170, y, 20, th.sub, "left");
+    text(v, W / 2 + 170, y, 22, th.text, "right");
+  });
+  let replayMsg;
+  if (freeReplayAvailable) {
+    replayMsg = "🎁 本局只玩了 " + fmtRunTime(lastRunSeconds) + "（未滿 3 分鐘），可以免費再玩一次！";
+  } else if (sessionGameNumber === 2) {
+    replayMsg = "這是免費重玩局（第一局 " + (sessionScores[0] || 0) + " 分／本局 " + score + " 分），不再給第三局囉。";
+  } else {
+    replayMsg = "本局玩了 " + fmtRunTime(lastRunSeconds) + "，已撐過 3 分鐘，沒有免費重玩。";
+  }
+  text(replayMsg, W / 2, 526, replayMsg.length > 32 ? 15 : 17, freeReplayAvailable ? "#ffd23e" : th.sub);
+  const pulse = 1 + Math.sin(now * 4) * 0.03;
+  ctx.save(); ctx.translate(W / 2, 562); ctx.scale(pulse, pulse);
+  rr(-230, -26, 460, 52, 26);
+  const g = ctx.createLinearGradient(-230, 0, 230, 0);
+  g.addColorStop(0, th.accent); g.addColorStop(1, "#ffd23e");
+  ctx.fillStyle = g; ctx.fill();
+  text(freeReplayAvailable ? "🎁 提早結束，免費再玩一次！（Enter）" : "Enter 回開始畫面", 0, 1, 21, "#2a1a3a");
+  ctx.restore();
+  overBtn = { x: W / 2 - 230, y: 536, w: 460, h: 52 };
+  text("Esc 回開始畫面選模式 / 主題 / 角色", W / 2, 602, 16, th.sub);
+}
+
+/* ---------- 開始畫面 ---------- */
+const colorHit = [];   // {x,y,r,idx}
+let startBtn = null, modeBtn = null, themeBtn = null, randomBtn = null, overBtn = null;
+let modeKeyBtn = null, themeKeyBtn = null;
+function drawStart(now) {
+  const th = theme();
+  drawBackground(now);
+  // 示範方塊裝飾
+  const demo = [["T", 70, 96], ["L", 880, 110], ["S", 96, 560], ["J", 884, 548], ["O", 470, 66]];
+  demo.forEach(([t, x, y], i) => {
+    ctx.save();
+    ctx.translate(x, y + Math.sin(now * 1.6 + i * 1.3) * 8);
+    ctx.rotate(Math.sin(now * 0.9 + i) * 0.12);
+    drawMiniPiece(t, 0, 0, 24, 0.9);
+    ctx.restore();
+  });
+
+  rr(120, 44, 760, 612, 26);
+  ctx.fillStyle = th.panel; ctx.fill();
+  ctx.strokeStyle = th.accent; ctx.lineWidth = 2.5; ctx.stroke();
+
+  text("方塊科技俄羅斯方塊", W / 2, 98, 46, th.text);
+  text("疊方塊、消行、連擊，讓方塊夥伴為你歡呼！", W / 2, 136, 18, th.sub);
+
+  // 左：方塊夥伴 + 選色
+  drawDino(300, 448, 1.35, now);
+  text("選擇夥伴外套顏色（← → 或點選）", 300, 478, 16, th.sub);
+  colorHit.length = 0;
+  CHAR_COLORS.forEach((c, i) => {
+    const x = 300 + (i - (CHAR_COLORS.length - 1) / 2) * 52, y = 518;
+    colorHit.push({ x, y, r: 21, idx: i });
+    ctx.fillStyle = c.main; ctx.fillRect(x - 19, y - 19, 38, 38);
+    ctx.fillStyle = c.light; ctx.fillRect(x - 19, y - 19, 38, 9);
+    ctx.strokeStyle = i === charIdx ? "#fff" : "rgba(255,255,255,.35)";
+    ctx.lineWidth = i === charIdx ? 4 : 2; ctx.strokeRect(x - 19, y - 19, 38, 38);
+    if (i === charIdx) text("✓", x, y + 1, 20, "#fff");
+  });
+  text(CHAR_COLORS[charIdx].name, 300, 556, 17, th.accent);
+
+  // 右：本局抽選（模式 / 主題）
+  const rx = 486, rw = 344;
+  rr(rx, 168, rw, 118, 16);
+  ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fill();
+  ctx.strokeStyle = th.accent; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
+  text("🎲 本次抽到", rx + rw / 2, 192, 16, th.sub);
+  text(mode().name, rx + rw / 2, 224, 30, th.accent);
+  text(mode().desc, rx + rw / 2, 256, 15, th.text);
+  modeBtn = { x: rx, y: 168, w: rw, h: 118 };
+
+  rr(rx, 298, rw, 74, 16);
+  ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fill();
+  ctx.strokeStyle = th.accent; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
+  text("背景主題", rx + rw / 2, 320, 15, th.sub);
+  text(th.name, rx + rw / 2, 348, 25, th.text);
+  themeBtn = { x: rx, y: 298, w: rw, h: 74 };
+
+  // 抽選操作按鈕
+  const btns = [
+    ["Q 換模式", rx, 384, 108], ["T 換主題", rx + 118, 384, 108], ["R 重新抽選", rx + 236, 384, 108]
+  ];
+  modeKeyBtn = { x: rx, y: 384, w: 108, h: 38 };
+  themeKeyBtn = { x: rx + 118, y: 384, w: 108, h: 38 };
+  randomBtn = { x: rx + 236, y: 384, w: 108, h: 38 };
+  btns.forEach(([label, x, y, w]) => {
+    rr(x, y, w, 38, 19);
+    ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fill();
+    ctx.strokeStyle = th.accent; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
+    text(label, x + w / 2, y + 20, 15, th.text);
+  });
+
+  // 操作說明
+  const help = [
+    "← → 移動　↓ 軟降　空白鍵 硬降",
+    "↑ / X 順時針旋轉　Z 逆時針旋轉",
+    "C 暫存方塊　P 暫停　M 靜音"
+  ];
+  help.forEach((s, i) => text(s, rx + rw / 2, 452 + i * 28, 16, th.sub));
+  text("最高分：" + high, rx + rw / 2, 540, 17, "#ffd23e");
+  text("⏱ 3 分鐘內疊到頂結束，可免費再玩一次（只限一次）", W / 2, 570, 16, "#ffd23e");
+
+  // 開始按鈕
+  const pulse = 1 + Math.sin(now * 4) * 0.025;
+  ctx.save(); ctx.translate(W / 2, 610); ctx.scale(pulse, pulse);
+  rr(-170, -26, 340, 52, 26);
+  const g = ctx.createLinearGradient(-170, 0, 170, 0);
+  g.addColorStop(0, th.accent); g.addColorStop(1, "#ffd23e");
+  ctx.fillStyle = g; ctx.fill();
+  text("Enter 開始遊戲", 0, 1, 23, "#2a1a3a");
+  ctx.restore();
+  startBtn = { x: W / 2 - 170, y: 584, w: 340, h: 52 };
+  drawParticlesAndFloaters();
+}
+
+/* ---------- 主迴圈 ---------- */
+let lastTs = 0;
+function frame(ts) {
+  const now = ts / 1000;
+  const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+  lastTs = ts;
+  update(dt);
+  if (state === "start") drawStart(now);
+  else drawGame(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- 輸入 ---------- */
+function inRect(x, y, r) { return r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
+let startGuardUntil = 0;
+function returnToStart() {
+  randomDraw();
+  state = "start";
+  board = emptyBoard();
+  cur = null;
+  clearing = null;
+  softHeld = false;
+  freeReplayAvailable = false;   // 回開始畫面即放棄本次免費重玩
+  // 防結算畫面連按 Enter / 連點穿透到開始按鈕、跳過選模式畫面直接開局
+  startGuardUntil = Date.now() + 350;
+}
+canvas.addEventListener("click", e => {
+  ensureAudio();
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (W / rect.width);
+  const y = (e.clientY - rect.top) * (H / rect.height);
+  if (state === "start") {
+    for (const c of colorHit) {
+      if (Math.hypot(x - c.x, y - c.y) <= c.r + 4) {
+        charIdx = c.idx; saveCharColor(); setReaction("jump", 0.8); tone(660, 0.1, "triangle", 0.1);
+        return;
+      }
+    }
+    if (inRect(x, y, randomBtn)) { randomDraw(); setReaction("cheer", 0.9); tone(880, 0.12, "triangle", 0.1); return; }
+    if (inRect(x, y, modeKeyBtn) || inRect(x, y, modeBtn)) { modeIdx = (modeIdx + 1) % MODES.length; tone(587, 0.1, "triangle", 0.1); return; }
+    if (inRect(x, y, themeKeyBtn) || inRect(x, y, themeBtn)) { themeIdx = (themeIdx + 1) % THEMES.length; tone(587, 0.1, "triangle", 0.1); return; }
+    if (inRect(x, y, startBtn) && Date.now() >= startGuardUntil) startGame();
+  } else if (state === "over") {
+    if (inRect(x, y, overBtn) && freeReplayAvailable) { randomDraw(); startGame(true); }
+    else if (inRect(x, y, overBtn)) returnToStart();
+  }
+});
+
+window.addEventListener("keydown", e => {
+  const k = e.key;
+  if (["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"," "].includes(k)) e.preventDefault();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;   // 瀏覽器快捷鍵不觸發遊戲操作
+  // 長按不重複觸發：硬降/旋轉/Hold/Enter，以及 P 暫停、M 靜音、Esc 這類切換鍵
+  if (e.repeat && [" ","ArrowUp","x","X","z","Z","c","C","Enter","p","P","m","M","Escape"].includes(k)) return;
+  ensureAudio();
+
+  if (k === "m" || k === "M") { muted = !muted; if (!muted) tone(660, 0.1, "triangle", 0.1); return; }
+
+  if (state === "start") {
+    if (k === "Enter" && Date.now() >= startGuardUntil) startGame();
+    else if (k === "ArrowLeft") { charIdx = (charIdx + CHAR_COLORS.length - 1) % CHAR_COLORS.length; saveCharColor(); setReaction("jump", 0.7); }
+    else if (k === "ArrowRight") { charIdx = (charIdx + 1) % CHAR_COLORS.length; saveCharColor(); setReaction("jump", 0.7); }
+    else if (k >= "1" && k <= String(CHAR_COLORS.length)) { charIdx = Number(k) - 1; saveCharColor(); setReaction("jump", 0.7); }
+    else if (k === "q" || k === "Q") { modeIdx = (modeIdx + 1) % MODES.length; tone(587, 0.1, "triangle", 0.1); }
+    else if (k === "t" || k === "T") { themeIdx = (themeIdx + 1) % THEMES.length; tone(587, 0.1, "triangle", 0.1); }
+    else if (k === "r" || k === "R") { randomDraw(); setReaction("cheer", 0.9); tone(880, 0.12, "triangle", 0.1); }
+    return;
+  }
+  if (state === "over") {
+    if (k === "Enter" && freeReplayAvailable) { randomDraw(); startGame(true); }
+    else if (k === "Enter" || k === "Escape") returnToStart();
+    return;
+  }
+  if (k === "p" || k === "P" || k === "Escape") {
+    state = state === "paused" ? "playing" : "paused";
+    return;
+  }
+  if (state !== "playing" || clearing || !cur) return;
+  if (k === "ArrowLeft") tryMove(-1);
+  else if (k === "ArrowRight") tryMove(1);
+  else if (k === "ArrowDown") { softHeld = true; softStep(); }
+  else if (k === " ") hardDrop();
+  else if (k === "ArrowUp" || k === "x" || k === "X") rotate(1);
+  else if (k === "z" || k === "Z") rotate(-1);
+  else if (k === "c" || k === "C") doHold();
+});
+window.addEventListener("keyup", e => {
+  if (e.key === "ArrowDown") softHeld = false;
+});
+// 切換視窗/分頁時自動暫停，避免回來時方塊已落地、或 ↓ 軟降卡住（keyup 遺失）
+window.addEventListener("blur", () => {
+  softHeld = false;
+  if (state === "playing") state = "paused";
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    softHeld = false;
+    if (state === "playing") state = "paused";
+  }
+});
+</script>
+
+<script src="reward.js"></script>
+<script>
+/* 遊戲獎勵接入：守門扣金幣、結算紀錄、回首頁（不改遊戲邏輯） */
+(function(){
+  var GAME_ID='tetris';
+  var recorded=false;
+  function homeBtn(){
+    var a=document.createElement('a');
+    a.href='index.html#games'; a.textContent='← 回練習首頁';
+    a.style.cssText='position:fixed;left:12px;bottom:12px;z-index:99998;background:rgba(16,89,81,.92);color:#fff;'+
+      'font:700 14px system-ui,"Noto Sans TC",sans-serif;padding:8px 14px;border-radius:999px;text-decoration:none';
+    document.body.appendChild(a);
+  }
+  function endOverlay(resultText){
+    if(document.getElementById('reward-end')) return;
+    var price=Reward.GAMES[GAME_ID].price;
+    var ov=document.createElement('div');
+    ov.id='reward-end';
+    ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(10,16,32,.88);display:flex;'+
+      'flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;'+
+      'font:17px/1.6 system-ui,"Noto Sans TC",sans-serif;text-align:center;padding:24px';
+    ov.innerHTML='<div style="font-size:26px;font-weight:800">🏁 遊戲結束</div>'+
+      '<div style="font-size:20px">'+resultText+'</div>'+
+      '<div>金幣餘額 '+Reward.balance()+' 🪙</div>'+
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">'+
+      '<a href="index.html#games" style="background:#ffd23f;color:#1a1a2e;font-weight:800;padding:13px 30px;border-radius:999px;text-decoration:none;font-size:17px">回練習首頁</a>'+
+      '<button id="reward-again" style="background:transparent;color:#fff;border:2px solid #ffd23f;font-weight:800;padding:13px 30px;border-radius:999px;cursor:pointer;font-size:17px">再玩一次（扣 '+price+' 金幣）</button></div>';
+    var block=function(e){ e.stopPropagation(); };
+    document.addEventListener('keydown',block,true);
+    document.body.appendChild(ov);
+    document.getElementById('reward-again').onclick=function(){
+      document.removeEventListener('keydown',block,true);
+      ov.remove(); recorded=false;
+      Reward.guardGame(GAME_ID);
+    };
+  }
+  function finish(resultText){
+    if(recorded) return; recorded=true;
+    Reward.recordGame(GAME_ID,resultText);
+    setTimeout(function(){ endOverlay(resultText); },1600);
+  }
+  homeBtn();
+  Reward.guardGame(GAME_ID);
+
+  var _gameOver=gameOver;
+  gameOver=function(){
+    _gameOver.apply(null,arguments);
+    var best=Math.max.apply(null,sessionScores.concat([score]));
+    if(typeof freeReplayAvailable!=='undefined' && freeReplayAvailable){
+      var iv=setInterval(function(){
+        if(state==='playing'){ clearInterval(iv); }
+        else if(state==='menu'||state==='start'){ clearInterval(iv); finish(best+' 分'); }
+      },400);
+    } else {
+      finish(best+' 分');
+    }
+  };
+
+})();
+</script>
+</body>
+</html>
