@@ -80,4 +80,43 @@ let sections=topics.map((t,k)=>{let l=range.filter(i=>B[i].p===k+1),m=miss(l);re
 s+=sections.map(({t,k,l,m,focus})=>'<section><b>第 '+pageFor(k)+' 頁　'+t+'</b><br>首次獨立答對 '+avg(l)+(m.length?'<p class="alert">'+(focus?'優先讀（同題兩次以上需協助）':'再看一次')+'<br>'+m.map(i=>B[i].a).join('、')+'</p>':'')+'</section>').join('')
 show(s+'<section>先回看講義第 1～2 頁，再闔上心智圖。紙本練習在第 3～5 頁，答案在第 6 頁。'+link()+'</section>'+btn('只練錯題、猜答與提示題','review()','primary')+'<h2>先口答，點題目核對</h2>'+errors(range)+btn('回主選單','home()'))}
 home()
-</script></body></html>
+</script>
+<script src="reward.js"></script>
+<script>
+(function(){
+  var UNIT_ID='civics-unit6', UNIT_LABEL='公民第六單元';
+  var sess=null;
+  var _start=start, _review=review, _answer=answer, _done=done;
+  start=function(r){ sess={t0:Date.now(),attempts:{},round:r,recorded:false}; _start(r); sess.ids=ids.slice(); };
+  review=function(l,all){
+    if(all && l && l.length){ sess={t0:Date.now(),attempts:{},round:round,ids:l.slice(),reviewAll:true,recorded:false}; }
+    else if(!all){ sess=null; }
+    _review(l,all);
+  };
+  answer=function(n,el){
+    if(sess && sess.ids && sess.ids.indexOf(current)>=0 && !(current in sess.attempts)){
+      var g=document.querySelector('#guess');
+      sess.attempts[current]=(n===0 && !(g&&g.checked) && !assisted);
+    }
+    _answer(n,el);
+  };
+  done=function(){
+    _done();
+    if(!sess || sess.recorded || !sess.ids || !sess.ids.length) return;
+    if(practice && !sess.reviewAll) return;
+    if(!Object.keys(sess.attempts).length) return;
+    sess.recorded=true;
+    var clean=sess.ids.filter(function(i){
+      return (i in sess.attempts) ? sess.attempts[i] : (rec(i).first==='獨立答對');
+    }).length;
+    var result=Reward.recordPractice({
+      unitId:UNIT_ID, unitLabel:UNIT_LABEL+' 第'+(sess.round+1)+'回',
+      accuracy:clean/sess.ids.length*100,
+      durationSec:(Date.now()-sess.t0)/1000
+    });
+    var retryIds=sess.ids.slice();
+    Reward.showBanner(document.getElementById('app'), result, function(){ review(retryIds,true); });
+  };
+})();
+</script>
+</body></html>
