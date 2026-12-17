@@ -114,10 +114,32 @@ home()
 </script>
 <script src="reward.js"></script>
 <script>
-/* 遊戲獎勵結算接入（不改原練習邏輯） */
+/* 遊戲獎勵接入：整單元累積答對率結算（不改原練習邏輯） */
 (function(){
+  var UNIT_ID='geo-unit6', UNIT_LABEL='地理第六單元';
   var sess=null;
-  var _start=start, _answer=answer, _result=result;
+  var _start=start, _answer=answer, _result=result, _home=home, _reset=reset;
+  function wholeRestart(){
+    if(!confirm('整個單元重新挑戰會清除本單元目前進度與累積答對率，從第一回合重新作答。金幣、歷史紀錄與其他單元不受影響。確定嗎？')) return;
+    Reward.resetUnit(UNIT_ID);
+    rounds=titles.map(fresh); save(); sess=null;
+    start(0);
+  }
+  function addRestartBtn(){
+    var app=document.getElementById('app');
+    if(!app || document.getElementById('reward-restart-unit')) return;
+    var b=document.createElement('button');
+    b.id='reward-restart-unit'; b.textContent='🔄 整個單元重新挑戰（清除本單元進度，從第一回合開始）';
+    b.style.cssText='display:block;width:100%;margin:12px 0;padding:13px;border:2px solid #3b6fd4;background:#fff;color:#3b6fd4;font-weight:800;border-radius:14px;cursor:pointer;font-size:16px';
+    b.onclick=wholeRestart;
+    app.appendChild(b);
+  }
+  home=function(){ _home(); addRestartBtn(); };
+  reset=function(i){
+    var prog=Reward.unitProgress(UNIT_ID);
+    if(prog && prog.complete){ wholeRestart(); return; }
+    _reset(i);
+  };
   start=function(i){ sess={t0:Date.now(),attempts:{},round:i,recorded:false}; _start(i); sess.ids=ids(i); };
   answer=function(v){
     var s=rounds[r], a=s&&s.card;
@@ -132,18 +154,18 @@ home()
     if(!complete(sess.round)) return;
     if(!Object.keys(sess.attempts).length) return;
     sess.recorded=true;
-    var recs=rounds[sess.round].rec;
-    var clean=sess.ids.filter(function(i){
-      return (i in sess.attempts) ? sess.attempts[i] : !!(recs[i]&&recs[i].first);
-    }).length;
-    var result2=Reward.recordPractice({
-      unitId:'geo-unit6', unitLabel:'地理第六單元 第'+(sess.round+1)+'回',
-      accuracy:clean/sess.ids.length*100,
+    /* 累積整個單元：先帶入各回合既有每題首次結果，本回合新結果覆蓋 */
+    var results={};
+    rounds.forEach(function(u){ Object.keys(u.rec).forEach(function(i){ results[i]=!!u.rec[i].first; }); });
+    Object.keys(sess.attempts).forEach(function(i){ results[i]=sess.attempts[i]; });
+    var result2=Reward.recordRound({
+      unitId:UNIT_ID, unitLabel:UNIT_LABEL, roundLabel:'第'+(sess.round+1)+'回',
+      total:bank.length, results:results,
       durationSec:(Date.now()-sess.t0)/1000
     });
-    var rr=sess.round;
-    Reward.showBanner(document.getElementById('app'), result2, function(){ reset(rr); });
+    Reward.showBanner(document.getElementById('app'), result2, wholeRestart);
   };
+  home();
 })();
 </script>
 </html>

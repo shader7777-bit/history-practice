@@ -14,12 +14,12 @@
 <div class="row"><a class="unit" href="civics-unit6.html"><b>第六單元</b><span>原住民族部落與公民參與・32 題</span></a><a class="video" href="https://youtu.be/1CZDyb2qopA" target="_blank" rel="noopener">▶ 先看影片<span>5 分 25 秒</span></a></div>
 <h2 id="geography">地理</h2>
 <div class="row"><a class="unit" href="geo-unit5.html"><b>第五單元</b><span>臺灣的天氣與氣候・72 題</span></a><a class="video" href="https://youtu.be/7Vd3FcMrP7c" target="_blank" rel="noopener">▶ 先看影片<span>9 分 56 秒</span></a></div>
-<div class="row"><a class="unit" href="geo-unit6.html"><b>第六單元</b><span>臺灣的水文・72 題</span></a><a class="video" href="https://youtu.be/ThzbKfQNLNg" target="_blank" rel="noopener">▶ 先看影片<span>15 分 10 秒</span></a></div>
+<div class="row"><a class="unit" href="geo-unit6.html"><b>第六單元</b><span>臺灣的水文・72 題</span></a><a class="video" href="https://youtu.be/ThzbKfQNLNg" target="_blank" rel="noopener">▶ 先看影片 15 分 10 秒</a></div>
 
 <h2 id="games">🎮 遊戲獎勵</h2>
 <div id="reward-status" style="background:#fff7e0;border:1px solid #ecd9a0;border-radius:16px;padding:14px 18px;margin:10px 0">載入中…</div>
 <div class="row" id="game-cards"></div>
-<small>規則：完成一個單元練習、正確率達 80% 以上賺金幣並解鎖今日遊戲區（80–89% 得 10、90–99% 得 15、100% 得 25；同一單元同一天只發一次）。不到 80% 可以再挑戰到成功。每局最長 5 分鐘，泡泡龍與俄羅斯方塊 3 分鐘內結束可免費重玩一次。</small>
+<small>規則：完成一整個單元的全部回合、累積答對率達 80% 以上賺金幣並解鎖今日遊戲區（80–89% 得 10、90–99% 得 15、100% 得 25；同一單元同一天只發一次）。只完成其中一個回合不算；整單元不到 80% 必須整個單元重新挑戰過關才給金幣。每局最長 5 分鐘，泡泡龍與俄羅斯方塊 3 分鐘內結束可免費重玩一次。</small>
 <small>練習進度會存在這台裝置的瀏覽器裡，換裝置不會同步。</small></main>
 <script src="reward.js"></script>
 <script>
@@ -29,12 +29,12 @@
   var unlocked=Reward.unlockedToday(), balance=Reward.balance();
   status.innerHTML='金幣餘額 <b style="font-size:20px">'+balance+'</b> 🪙　今日狀態：'+
     (unlocked?'<b style="color:#1c7a3d">已解鎖，可以玩遊戲！</b>'
-             :'<b style="color:#b3541e">尚未解鎖</b>，先完成一個單元練習、正確率達 80% 以上');
+             :'<b style="color:#b3541e">尚未解鎖</b>，先完成一整個單元全部回合、累積答對率達 80% 以上');
   var icons={bubble:'🫧',tetris:'🧱',kart:'🏎️'};
   var desc={bubble:'吹泡泡包怪物，怪物會追你',tetris:'麥塊人物＋科技風消行',kart:'動物賽車，甩尾噴氮氣'};
   cards.innerHTML=Object.keys(Reward.GAMES).map(function(id){
     var g=Reward.GAMES[id], check=Reward.canPlay(id);
-    var lock=check.ok?'':(check.reason==='locked'?'🔒 先完成練習達 80%':'🪙 金幣不足（需 '+g.price+'）');
+    var lock=check.ok?'':(check.reason==='locked'?'🔒 先完成整個單元達 80%':'🪙 金幣不足（需 '+g.price+'）');
     var inner='<b>'+icons[id]+' '+g.name+'</b><span>'+desc[id]+'<br>'+g.price+' 金幣／局'+(lock?'<br>'+lock:'')+'</span>';
     return check.ok
       ? '<a class="unit" style="text-align:center" href="'+g.href+'">'+inner+'</a>'

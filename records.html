@@ -13,7 +13,7 @@
   var esc = Reward.esc;
   document.getElementById('summary').innerHTML =
     '金幣餘額 <b>' + data.coins + '</b> 🪙　今日遊戲區：' +
-    (Reward.unlockedToday() ? '<b>已解鎖 🎮</b>' : '尚未解鎖（完成一個單元達 80% 以上）');
+    (Reward.unlockedToday() ? '<b>已解鎖 🎮</b>' : '尚未解鎖（完成一整個單元全部回合、累積答對率達 80% 以上）');
   function fmtDur(sec){
     sec = Math.round(sec||0);
     if(sec < 60) return sec + ' 秒';
@@ -25,17 +25,21 @@
   var keys = Object.keys(dates).sort().reverse();
   var el = document.getElementById('content');
   if(!keys.length){
-    el.innerHTML = '<div class="empty">還沒有紀錄。<br>完成一個單元練習（正確率達 80% 以上）就能賺金幣、解鎖遊戲！</div>';
+    el.innerHTML = '<div class="empty">還沒有紀錄。<br>完成一整個單元的全部回合、累積答對率達 80% 以上，就能賺金幣、解鎖遊戲！</div>';
     return;
   }
   el.innerHTML = keys.map(function(date){
     var d = dates[date];
     var html = '<h2>' + esc(date) + (date === Reward.todayStr() ? '（今天）' : '') + '</h2>';
     if(d.p.length){
-      html += '<div class="card"><table><tr><th>時間</th><th>單元</th><th>正確率</th><th>花費時間</th><th>金幣</th></tr>' +
+      html += '<div class="card"><table><tr><th>時間</th><th>單元</th><th>進度</th><th>累積答對率</th><th>花費時間</th><th>金幣</th></tr>' +
         d.p.slice().reverse().map(function(r){
-          return '<tr><td>' + esc(r.time) + '</td><td>' + esc(r.unit) + '</td>' +
-            '<td class="' + (r.accuracy >= 80 ? 'ok' : 'no') + '">' + r.accuracy + '%</td>' +
+          var isUnit = r.type === 'unit';
+          var name = esc(r.unit) + (r.round ? ' ' + esc(r.round) : '') + (isUnit ? '（整單元結算）' : '');
+          var prog = (r.answered !== undefined && r.total) ? r.answered + '/' + r.total + ' 題' : '—';
+          var acc = isUnit ? r.accuracy : (r.cumulativeAccuracy !== undefined ? r.cumulativeAccuracy : r.accuracy);
+          return '<tr><td>' + esc(r.time) + '</td><td>' + name + '</td><td>' + prog + '</td>' +
+            '<td class="' + (isUnit && acc >= 80 ? 'ok' : isUnit ? 'no' : '') + '">' + acc + '%</td>' +
             '<td>' + fmtDur(r.durationSec) + '</td>' +
             '<td class="coin">' + (r.coins > 0 ? '+' + r.coins : '0') + '</td></tr>';
         }).join('') + '</table></div>';

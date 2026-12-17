@@ -1,6 +1,10 @@
 /* 遊戲獎勵共用程式：金幣、今日解鎖、練習/遊戲紀錄、防改檢查。
-   規則：正確率 <80% 不解鎖 0 金幣；80–89% 10、90–99% 15、100% 25；
-   同一單元同一天只發一次金幣；當天任一單元達 80% 以上遊戲區解鎖；
+   規則（2026-12-17 更正）：必須完成一整個單元全部題目，以全部題目為分母，
+   累積首次獨立答對率（猜答/提示不算）達 80% 以上才發金幣並解鎖當日遊戲；
+   單一回合達標不發。80–89% 10、90–99% 15、100% 25；同一單元同一天只發一次；
+   整單元完成但 <80% 不發，必須整個單元重新挑戰（清除累積從頭作答）達 80% 才補發；
+   單元結算後鎖定累積，單回合重做不改變結算，下一次賺金幣也要整單元重挑戰。
+   每題保存最新一次首次作答結果，重做回合可更新該題結果。
    泡泡龍/方塊 10 金幣、卡丁車 15 金幣，開始遊戲時扣一次。 */
 (function () {
   'use strict';
@@ -23,8 +27,12 @@
     var day = String(d.getDate()).padStart(2, '0');
     return d.getFullYear() + '-' + m + '-' + day;
   }
-  function fresh() { return { coins: 0, practice: [], games: [], paid: {} }; }
+  function fresh() { return { coins: 0, practice: [], games: [], paid: {}, units: {} }; }
   var tampered = false;
+  function bodyOf(data) {
+    return JSON.stringify({ coins: data.coins, practice: data.practice, games: data.games,
+                            paid: data.paid, units: data.units || {} });
+  }
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
@@ -34,14 +42,23 @@
           !Array.isArray(data.games) || typeof data.paid !== 'object' || data.paid === null) {
         tampered = true; return fresh();
       }
-      var body = JSON.stringify({ coins: data.coins, practice: data.practice, games: data.games, paid: data.paid });
-      if (data.checksum !== hash(SALT + body)) { tampered = true; return fresh(); }
+      if (data.units === undefined) {
+        /* 舊版資料相容：先用舊格式驗 checksum，通過才遷移加 units，金幣/紀錄保留 */
+        var oldBody = JSON.stringify({ coins: data.coins, practice: data.practice, games: data.games, paid: data.paid });
+        if (data.checksum !== hash(SALT + oldBody)) { tampered = true; return fresh(); }
+        data.units = {};
+        return data;
+      }
+      if (typeof data.units !== 'object' || data.units === null || Array.isArray(data.units)) {
+        tampered = true; return fresh();
+      }
+      if (data.checksum !== hash(SALT + bodyOf(data))) { tampered = true; return fresh(); }
       return data;
     } catch (e) { tampered = true; return fresh(); }
   }
   function save(data) {
-    var body = JSON.stringify({ coins: data.coins, practice: data.practice, games: data.games, paid: data.paid });
-    data.checksum = hash(SALT + body);
+    if (!data.units) data.units = {};
+    data.checksum = hash(SALT + bodyOf(data));
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* 儲存失敗不中斷練習 */ }
   }
 
@@ -53,33 +70,114 @@
   }
   function unlockedToday(data, dateStr) {
     var t = dateStr || todayStr();
-    return data.practice.some(function (r) { return r.date === t && r.accuracy >= 80; });
+    /* 只有整單元結算（type:'unit'）達 80% 才解鎖；舊版紀錄（無 type）相容保留當日解鎖 */
+    return data.practice.some(function (r) {
+      return r.date === t && r.accuracy >= 80 && (r.type === 'unit' || r.type === undefined);
+    });
+  }
+  function unitStats(unit) {
+    var ids = Object.keys(unit.answers || {});
+    var correct = ids.filter(function (k) { return unit.answers[k]; }).length;
+    return { answered: ids.length, correct: correct, total: unit.total,
+             cumulativeAccuracy: ids.length ? Math.round(correct / ids.length * 1000) / 10 : 0,
+             finalAccuracy: unit.total ? Math.round(correct / unit.total * 1000) / 10 : 0,
+             complete: unit.total > 0 && ids.length >= unit.total };
   }
 
-  /* 記錄一次練習挑戰。回傳 {accuracy, coins, alreadyPaid, unlocked, balance} */
+  /* 記錄一回合的每題首次作答結果，累積到整個單元；全部題目完成才結算發金幣。
+     opts: {unitId, unitLabel, roundLabel, total, results:{題號:是否獨立答對}, durationSec}
+     回傳 {complete, answered, total, correct, cumulativeAccuracy, finalAccuracy,
+           accuracy, coins, alreadyPaid, unlocked, balance, unitLabel, roundLabel} */
+  function recordRound(opts) {
+    var data = load();
+    var now = new Date();
+    var date = todayStr(now);
+    var unit = data.units[opts.unitId] || { label: opts.unitLabel, total: opts.total, answers: {} };
+    if (unit.locked) {
+      /* 已結算（達標或未達標）：單回合重做不改變累積，必須整單元重新挑戰 */
+      var lst = unitStats(unit);
+      data.practice.push({
+        type: 'round', date: date,
+        time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+        unitId: opts.unitId, unit: opts.unitLabel, round: opts.roundLabel || '',
+        answered: lst.answered, total: lst.total, correct: lst.correct,
+        cumulativeAccuracy: lst.cumulativeAccuracy, accuracy: lst.finalAccuracy,
+        durationSec: Math.max(0, Math.round(opts.durationSec || 0)), coins: 0
+      });
+      save(data);
+      return { complete: true, locked: true, needsRestart: true, answered: lst.answered,
+               total: lst.total, correct: lst.correct,
+               cumulativeAccuracy: lst.cumulativeAccuracy, finalAccuracy: lst.finalAccuracy,
+               accuracy: lst.finalAccuracy, coins: 0, alreadyPaid: false,
+               unlocked: unlockedToday(data, date), balance: data.coins,
+               unitLabel: opts.unitLabel, roundLabel: opts.roundLabel || '' };
+    }
+    unit.label = opts.unitLabel;
+    if (opts.total > 0) unit.total = opts.total;
+    var results = opts.results || {};
+    Object.keys(results).forEach(function (k) { unit.answers[k] = !!results[k]; });
+    data.units[opts.unitId] = unit;
+    var st = unitStats(unit);
+    if (st.complete) unit.locked = true;
+    var earned = 0, alreadyPaid = false;
+    if (st.complete && st.finalAccuracy >= 80) {
+      var payKey = date + '|' + opts.unitId;
+      if (data.paid[payKey]) alreadyPaid = true;
+      else { earned = coinsFor(st.finalAccuracy); data.paid[payKey] = true; data.coins += earned; }
+    }
+    data.practice.push({
+      type: st.complete ? 'unit' : 'round',
+      date: date,
+      time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+      unitId: opts.unitId, unit: opts.unitLabel, round: opts.roundLabel || '',
+      answered: st.answered, total: st.total, correct: st.correct,
+      cumulativeAccuracy: st.cumulativeAccuracy,
+      accuracy: st.complete ? st.finalAccuracy : st.cumulativeAccuracy,
+      durationSec: Math.max(0, Math.round(opts.durationSec || 0)),
+      coins: earned
+    });
+    save(data);
+    return { complete: st.complete, locked: !!unit.locked, needsRestart: st.complete && st.finalAccuracy < 80,
+             answered: st.answered, total: st.total, correct: st.correct,
+             cumulativeAccuracy: st.cumulativeAccuracy, finalAccuracy: st.finalAccuracy,
+             accuracy: st.complete ? st.finalAccuracy : st.cumulativeAccuracy,
+             coins: earned, alreadyPaid: alreadyPaid,
+             unlocked: unlockedToday(data, date), balance: data.coins,
+             unitLabel: opts.unitLabel, roundLabel: opts.roundLabel || '' };
+  }
+  /* 舊版介面相容：單回合正確率不再發金幣/解鎖（必須整單元累積），只留紀錄。
+     新 adapter 一律用 recordRound。 */
   function recordPractice(opts) {
     var data = load();
     var now = new Date();
     var date = todayStr(now);
     var accuracy = Math.round(opts.accuracy * 10) / 10;
-    var earned = coinsFor(accuracy);
-    var payKey = date + '|' + opts.unitId;
-    var alreadyPaid = false;
-    if (earned > 0) {
-      if (data.paid[payKey]) { alreadyPaid = true; earned = 0; }
-      else { data.paid[payKey] = true; data.coins += earned; }
-    }
     data.practice.push({
-      date: date,
+      type: 'round', date: date,
       time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
-      unitId: opts.unitId, unit: opts.unitLabel,
-      accuracy: accuracy,
-      durationSec: Math.max(0, Math.round(opts.durationSec || 0)),
-      coins: earned
+      unitId: opts.unitId, unit: opts.unitLabel, round: '',
+      accuracy: accuracy, cumulativeAccuracy: accuracy,
+      durationSec: Math.max(0, Math.round(opts.durationSec || 0)), coins: 0
     });
     save(data);
-    return { accuracy: accuracy, coins: earned, alreadyPaid: alreadyPaid,
-             unlocked: unlockedToday(data, date), balance: data.coins };
+    return { complete: false, accuracy: accuracy, cumulativeAccuracy: accuracy,
+             coins: 0, alreadyPaid: false, unlocked: unlockedToday(data, date),
+             balance: data.coins, unitLabel: opts.unitLabel, roundLabel: '' };
+  }
+  /* 整個單元重新挑戰：只清該單元累積，不動金幣、歷史紀錄、其他單元與已領紀錄 */
+  function resetUnit(unitId) {
+    var data = load();
+    delete data.units[unitId];
+    save(data);
+    return { ok: true, balance: data.coins };
+  }
+  function unitProgress(unitId) {
+    var data = load();
+    var unit = data.units[unitId];
+    if (!unit) return null;
+    var st = unitStats(unit);
+    st.label = unit.label;
+    return st;
   }
 
   function canPlay(gameId) {
@@ -118,25 +216,35 @@
     });
   }
   function bannerHTML(result) {
-    var acc = result.accuracy;
-    var head, body;
-    if (acc >= 80) {
-      head = '🎉 正確率 ' + acc + '%，達標了！';
+    var head, body, ok = false, showRetry = false;
+    if (!result.complete) {
+      head = '📚 ' + esc(result.unitLabel || '') + '進度：已完成 ' + result.answered + '/' + result.total + ' 題';
+      body = '目前累積答對率 ' + result.cumulativeAccuracy + '%。全部回合完成、整個單元累積答對率達 80% 以上，就能賺金幣玩遊戲。繼續下一回吧！';
+    } else if (result.finalAccuracy >= 80 && result.locked && !result.unlocked) {
+      showRetry = true;
+      head = '整個單元累積答對率 ' + result.finalAccuracy + '%（上次結算）';
+      body = '今天要再賺金幣，必須整個單元重新挑戰：清除本單元進度、從第一回合重新累積，達 80% 才發金幣。';
+    } else if (result.finalAccuracy >= 80) {
+      ok = true;
+      head = '🎉 整個單元完成！累積答對率 ' + result.finalAccuracy + '%，達標了！';
       body = result.coins > 0
         ? '得到 ' + result.coins + ' 金幣（餘額 ' + result.balance + '），今天的遊戲區已解鎖！'
         : '今天的遊戲區已解鎖！（這個單元今天已發過金幣，不重複給）';
     } else {
-      head = '正確率 ' + acc + '%，還差一點！';
-      body = '再挑戰一次，達 80% 就能玩遊戲。先看下面錯題訂正，再挑戰會更好。';
+      showRetry = true;
+      head = '整個單元完成，累積答對率 ' + result.finalAccuracy + '%，還差一點到 80%！';
+      body = '沒達到 80% 必須整個單元重新挑戰：清除本單元進度、從第一回合重新作答，全部回合累積達 80% 以上才補發金幣。先看下面錯題訂正，再重新挑戰。';
     }
-    return '<div id="reward-banner" style="background:' + (acc >= 80 ? '#fff7e0' : '#eef4ff') +
-      ';border:2px solid ' + (acc >= 80 ? '#e6a817' : '#7aa2e6') +
+    return '<div id="reward-banner" style="background:' + (ok ? '#fff7e0' : '#eef4ff') +
+      ';border:2px solid ' + (ok ? '#e6a817' : '#7aa2e6') +
       ';border-radius:16px;padding:16px 18px;margin:14px 0;text-align:left">' +
       '<b style="font-size:19px">' + head + '</b><p style="margin:6px 0 10px">' + body + '</p>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
-      (acc >= 80
+      (ok
         ? '<a href="index.html#games" style="background:#e6a817;color:#fff;font-weight:800;padding:10px 20px;border-radius:999px;text-decoration:none">🎮 去玩遊戲</a>'
-        : '<button id="reward-retry" style="background:#3b6fd4;color:#fff;font-weight:800;padding:10px 20px;border:none;border-radius:999px;cursor:pointer;font-size:16px">再挑戰一次</button>') +
+        : showRetry
+          ? '<button id="reward-retry" style="background:#3b6fd4;color:#fff;font-weight:800;padding:10px 20px;border:none;border-radius:999px;cursor:pointer;font-size:16px">整個單元重新挑戰</button>'
+          : '') +
       '<a href="index.html" style="background:#fff;border:1px solid #c8d6ce;color:#105951;font-weight:700;padding:10px 20px;border-radius:999px;text-decoration:none">回練習首頁</a>' +
       '</div></div>';
   }
@@ -174,7 +282,7 @@
     }
     if (!check.ok) {
       var msg = check.reason === 'locked'
-        ? '🔒 今天還不能玩<br>先完成一個單元練習，正確率達 80% 以上，遊戲區才會解鎖。'
+        ? '🔒 今天還不能玩<br>先完成一整個單元的全部回合，累積答對率達 80% 以上，遊戲區才會解鎖。'
         : '🪙 金幣不足<br>' + g.name + ' 需要 ' + g.price + ' 金幣，你現在有 ' + check.balance + ' 金幣。去練習賺金幣吧！';
       overlay.innerHTML = '<div style="font-size:22px;font-weight:800">' + msg + '</div>' +
         '<a href="index.html" style="background:#ffd23f;color:#1a1a2e;font-weight:800;padding:14px 34px;border-radius:999px;text-decoration:none;font-size:18px">回練習首頁</a>';
@@ -210,7 +318,8 @@
     load: load, save: save, todayStr: todayStr, coinsFor: coinsFor,
     unlockedToday: function () { return unlockedToday(load()); },
     balance: function () { return load().coins; },
-    recordPractice: recordPractice, canPlay: canPlay, spend: spend,
+    recordPractice: recordPractice, recordRound: recordRound, unitProgress: unitProgress, resetUnit: resetUnit,
+    canPlay: canPlay, spend: spend,
     recordGame: recordGame, showBanner: showBanner, guardGame: guardGame,
     esc: esc, tamperNotice: tamperNotice,
     _hash: hash, _fresh: fresh

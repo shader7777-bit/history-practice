@@ -163,40 +163,71 @@ menu()
 </script>
 <script src="reward.js"></script>
 <script>
-/* 遊戲獎勵結算接入（DOM 觀察，不改原練習邏輯） */
+/* 遊戲獎勵接入：整單元累積答對率結算（DOM 觀察，不改原練習邏輯） */
 (function(){
-  var UNIT_ID='bio-5-1', UNIT_LABEL='生物5-1';
+  var UNIT_ID='bio-5-1', UNIT_LABEL='生物5-1', TOTAL=42; /* 初階 3 回 30 題＋進階 12 題 */
+  var KEYS=['bio51.tw.30.v1','bio51.recall.12.v1'];
   var t0=null, answerClicks=0, recordedKey=null;
+  function wholeRestart(){
+    if(!confirm('整個單元重新挑戰會清除本單元目前進度與累積答對率，從第一回合重新作答。金幣、歷史紀錄與其他單元不受影響。確定嗎？')) return;
+    Reward.resetUnit(UNIT_ID);
+    KEYS.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+    try{ sessionStorage.setItem('reward-restart-'+UNIT_ID,'1'); }catch(e){}
+    location.reload();
+  }
+  var _menu=menu;
+  menu=function(){
+    _menu();
+    var panel=document.querySelector('main');
+    if(panel && !document.getElementById('reward-restart-unit')){
+      var b=document.createElement('button');
+      b.id='reward-restart-unit'; b.textContent='🔄 整個單元重新挑戰（清除本單元進度，從第一回合開始）';
+      b.style.cssText='display:block;width:100%;margin:12px 0;padding:13px;border:2px solid #3b6fd4;background:#fff;color:#3b6fd4;font-weight:800;border-radius:14px;cursor:pointer;font-size:16px';
+      b.onclick=wholeRestart;
+      panel.appendChild(b);
+    }
+  };
   document.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('button'):null;
     if(!b) return;
     var t=b.textContent||'';
     if(b.closest('#opts')||b.closest('#choices')){ answerClicks++; return; }
-    if(/開始|繼續|下一回|進階|初階|重做|接著/.test(t)){ t0=Date.now(); answerClicks=0; recordedKey=null; }
+    if(/開始|繼續|下一回|進階|初階|重做|接著|重新挑戰/.test(t)){ t0=Date.now(); answerClicks=0; recordedKey=null; }
   },true);
   function check(){
     var app=document.getElementById('app');
     if(!app||!t0||answerClicks<1) return;
     var text=app.textContent||'';
     var m=text.match(/第\s*(\d+)\s*回完成[\s\S]*?首次獨立答對\s*(\d+)\s*\/\s*10/);
-    var label=null, acc=null, key=null;
-    if(m){ label=UNIT_LABEL+' 初階第'+m[1]+'回'; acc=+m[2]/10*100; key='basic'+m[1]+'|'+m[2]; }
-    else{
+    var roundLabel=null, results=null, key=null;
+    if(m){
+      roundLabel='初階第'+m[1]+'回'; key='basic'+m[1]+'|'+m[2]; results={};
+      for(var i=0;i<10;i++) results['b'+m[1]+'-'+i]=(i<+m[2]);
+    }else{
       var d=text.match(/12 個觀念全部過關[\s\S]*?第一次獨立答對\s*(\d+)\s*\/\s*12/);
-      if(d){ label=UNIT_LABEL+' 進階'; acc=+d[1]/12*100; key='deep|'+d[1]; }
+      if(d){
+        roundLabel='進階'; key='deep|'+d[1]; results={};
+        for(var j=0;j<12;j++) results['d-'+j]=(j<+d[1]);
+      }
     }
-    if(!label||recordedKey===key) return;
+    if(!roundLabel||recordedKey===key) return;
     recordedKey=key;
-    var result=Reward.recordPractice({
-      unitId:UNIT_ID, unitLabel:label, accuracy:acc,
+    var result=Reward.recordRound({
+      unitId:UNIT_ID, unitLabel:UNIT_LABEL, roundLabel:roundLabel,
+      total:TOTAL, results:results,
       durationSec:(Date.now()-t0)/1000
     });
-    Reward.showBanner(app, result, function(){
-      var btns=app.querySelectorAll('button');
-      for(var i=0;i<btns.length;i++){ if(/重做/.test(btns[i].textContent)){ btns[i].click(); return; } }
-    });
+    Reward.showBanner(app, result, wholeRestart);
   }
   new MutationObserver(check).observe(document.getElementById('app'),{childList:true,subtree:true});
+  menu();
+  try{
+    if(sessionStorage.getItem('reward-restart-'+UNIT_ID)){
+      sessionStorage.removeItem('reward-restart-'+UNIT_ID);
+      t0=Date.now(); answerClicks=0; recordedKey=null;
+      enter(0); start(0);
+    }
+  }catch(e){}
 })();
 </script>
 </body></html>

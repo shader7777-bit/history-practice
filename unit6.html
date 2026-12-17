@@ -74,11 +74,35 @@ home()
 </script>
 <script src="reward.js"></script>
 <script>
-/* 遊戲獎勵結算接入（不改原練習邏輯） */
+/* 遊戲獎勵接入：整單元累積答對率結算（不改原練習邏輯） */
 (function(){
   var UNIT_ID='unit6', UNIT_LABEL='歷史第六單元';
   var sess=null;
-  var _start=start, _review=review, _answer=answer, _done=done;
+  var _start=start, _review=review, _answer=answer, _done=done, _home=home;
+  function wholeRestart(){
+    if(!confirm('整個單元重新挑戰會清除本單元目前進度與累積答對率，從第一回合重新作答。金幣、歷史紀錄與其他單元不受影響。確定嗎？')) return;
+    Reward.resetUnit(UNIT_ID);
+    state={log:{},turn:0}; save(); sess=null;
+    start(0);
+  }
+  function addRestartBtn(){
+    var app=document.getElementById('app');
+    if(!app || document.getElementById('reward-restart-unit')) return;
+    var b=document.createElement('button');
+    b.id='reward-restart-unit'; b.textContent='🔄 整個單元重新挑戰（清除本單元進度，從第一回合開始）';
+    b.style.cssText='display:block;width:100%;margin:12px 0;padding:13px;border:2px solid #3b6fd4;background:#fff;color:#3b6fd4;font-weight:800;border-radius:14px;cursor:pointer;font-size:16px';
+    b.onclick=wholeRestart;
+    app.appendChild(b);
+  }
+  home=function(){ _home(); addRestartBtn(); };
+  if(typeof resetAll==='function'){
+    resetAll=function(){
+      if(confirm('清除這個單元兩種版本的所有作答紀錄？')){
+        Reward.resetUnit(UNIT_ID);
+        state={log:{},turn:0}; save(); home();
+      }
+    };
+  }
   start=function(r){ sess={t0:Date.now(),attempts:{},round:r,recorded:false}; _start(r); sess.ids=ids.slice(); };
   review=function(l,all){
     if(all && l && l.length){ sess={t0:Date.now(),attempts:{},round:round,ids:l.slice(),reviewAll:true,recorded:false}; }
@@ -98,17 +122,21 @@ home()
     if(practice && !sess.reviewAll) return;
     if(!Object.keys(sess.attempts).length) return;
     sess.recorded=true;
-    var clean=sess.ids.filter(function(i){
-      return (i in sess.attempts) ? sess.attempts[i] : (rec(i).first==='獨立答對');
-    }).length;
-    var result=Reward.recordPractice({
-      unitId:UNIT_ID, unitLabel:UNIT_LABEL+' 第'+(sess.round+1)+'回',
-      accuracy:clean/sess.ids.length*100,
+    /* 累積整個單元：先帶入既有每題首次結果，本回合新結果覆蓋 */
+    var results={};
+    range.forEach(function(i){
+      var r=rec(i);
+      if(r && r.first!==undefined) results[i]=(r.first==='獨立答對');
+    });
+    Object.keys(sess.attempts).forEach(function(i){ results[i]=sess.attempts[i]; });
+    var result=Reward.recordRound({
+      unitId:UNIT_ID, unitLabel:UNIT_LABEL, roundLabel:'第'+(sess.round+1)+'回',
+      total:B.length, results:results,
       durationSec:(Date.now()-sess.t0)/1000
     });
-    var retryIds=sess.ids.slice();
-    Reward.showBanner(document.getElementById('app'), result, function(){ review(retryIds,true); });
+    Reward.showBanner(document.getElementById('app'), result, wholeRestart);
   };
+  home();
 })();
 </script>
 </body></html>
