@@ -1,8 +1,17 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>練習紀錄</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#f3f4ee;color:#193b39;font:16px/1.6 system-ui,"Noto Sans TC",sans-serif}main{max-width:720px;margin:auto;padding:24px 15px 64px}header{background:#105951;color:#fff;padding:22px;border-radius:22px;margin-bottom:14px}h1{margin:0;font-size:27px}.sub{opacity:.9;margin-top:4px}h2{font-size:19px;margin:22px 0 8px}.card{background:#fff;border:1px solid #c8d6ce;border-radius:16px;padding:6px 16px;margin:10px 0}table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;text-align:left;border-bottom:1px solid #e4ebe6}tr:last-child td{border-bottom:none}th{color:#526862;font-size:13px}.ok{color:#1c7a3d;font-weight:700}.no{color:#b3541e;font-weight:700}.empty{background:#fff;border:1px dashed #c8d6ce;border-radius:16px;padding:28px;text-align:center;color:#526862}a.back{display:inline-block;margin:14px 0;padding:9px 18px;border-radius:999px;background:#105951;color:#fff;text-decoration:none;font-weight:700}.coin{color:#b97d10;font-weight:800}</style>
+<style>*{box-sizing:border-box}body{margin:0;background:#f3f4ee;color:#193b39;font:16px/1.6 system-ui,"Noto Sans TC",sans-serif}main{max-width:720px;margin:auto;padding:24px 15px 64px}header{background:#105951;color:#fff;padding:22px;border-radius:22px;margin-bottom:14px}h1{margin:0;font-size:27px}.sub{opacity:.9;margin-top:4px}h2{font-size:19px;margin:22px 0 8px}.card{background:#fff;border:1px solid #c8d6ce;border-radius:16px;padding:6px 16px;margin:10px 0}table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;text-align:left;border-bottom:1px solid #e4ebe6}tr:last-child td{border-bottom:none}th{color:#526862;font-size:13px}.ok{color:#1c7a3d;font-weight:700}.no{color:#b3541e;font-weight:700}.empty{background:#fff;border:1px dashed #c8d6ce;border-radius:16px;padding:28px;text-align:center;color:#526862}a.back{display:inline-block;margin:14px 0;padding:9px 18px;border-radius:999px;background:#105951;color:#fff;text-decoration:none;font-weight:700}.coin{color:#b97d10;font-weight:800}.backup{background:#fff;border:2px solid #b7d3c4;border-radius:16px;padding:16px;margin:14px 0}.backup h2{margin-top:0}.backup p{margin:6px 0;color:#526862}.backup .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.backup button{border:none;border-radius:999px;padding:11px 18px;font:700 15px system-ui,"Noto Sans TC",sans-serif;cursor:pointer}.backup .primary{background:#105951;color:#fff}.backup .secondary{background:#eef4ff;color:#2456a6;border:1px solid #9db9e8}</style>
 <main>
 <header><h1>練習紀錄</h1><div class="sub" id="summary">載入中…</div></header>
 <a class="back" href="index.html">← 回練習首頁</a>
+<section class="backup" aria-labelledby="backup-title">
+<h2 id="backup-title">全部資料備份</h2>
+<p>一次備份所有科目單元進度、金幣與累積結算、練習／遊戲紀錄、遊戲最高分與角色設定。建議把備份檔存到 NAS 或雲端硬碟。</p>
+<div class="row">
+<button class="primary" id="backup-export" type="button">⬇ 匯出全部備份（所有科目單元＋金幣＋紀錄）</button>
+<button class="secondary" id="backup-import" type="button">⬆ 匯入還原</button>
+<input id="backup-file" type="file" accept="application/json,.json" hidden>
+</div>
+</section>
 <div id="content"></div>
 <a class="back" href="index.html">← 回練習首頁</a>
 </main>
@@ -55,4 +64,40 @@
     return html;
   }).join('');
 })();
-</script></body></html>
+</script>
+<script>
+(function(){
+  document.getElementById('backup-export').addEventListener('click',function(){
+    var backup=Reward.backup.create();
+    var blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url;
+    a.download='practice-backup-' + Reward.todayStr() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+  });
+  var fileInput=document.getElementById('backup-file');
+  document.getElementById('backup-import').addEventListener('click',function(){ fileInput.click(); });
+  fileInput.addEventListener('change',function(){
+    var file=fileInput.files && fileInput.files[0];
+    fileInput.value='';
+    if(!file) return;
+    if(file.size>10000000){ alert('備份檔太大，已擋下，沒有更動目前資料。'); return; }
+    file.text().then(function(text){
+      var parsed;
+      try{ parsed=JSON.parse(text); }
+      catch(e){ alert('備份檔不是有效的 JSON，已擋下，沒有更動目前資料。'); return; }
+      var checked=Reward.backup.validate(parsed);
+      if(!checked.ok){ alert(checked.error + '\n沒有更動目前資料。'); return; }
+      var when=checked.exportedAt ? new Date(checked.exportedAt).toLocaleString('zh-TW') : '未知時間';
+      if(!confirm('確定匯入還原？\n備份時間：' + when + '\n將覆蓋目前全部科目單元進度、金幣與紀錄。')) return;
+      var result=Reward.backup.restore(parsed);
+      if(!result.ok){ alert(result.error); return; }
+      alert('還原完成，共還原 ' + result.count + ' 項資料。頁面將重新整理。');
+      location.reload();
+    }).catch(function(){ alert('讀取備份檔失敗，沒有更動目前資料。'); });
+  });
+})();
+</script>
+</body></html>

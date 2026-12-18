@@ -313,6 +313,128 @@
     save(load());
   }
 
+
+  /* ---------- 全站手動備份／還原 ----------
+     只收集本站已知 key（精確清單＋本站命名規則），避免同網域其他專案資料混入。 */
+  var BACKUP_EXACT_KEYS = {
+    'hist-recall-v1-5': 1, 'hist-recall-v1-6': 1,
+    'civics7-unit5-quick-quiz-v1': 1, 'civics7-unit6-quick-quiz-v1': 1,
+    'geo7.tw.weather.chapter5.round36.v1': 1,
+    'geo7.tw.hydro.chapter6.round36.v1': 1,
+    'bio51.tw.30.v1': 1, 'bio51.recall.12.v1': 1,
+    'bio52.tw.30.v1': 1, 'bio52.recall.12.v1': 1,
+    'bio53.tw.30.v1': 1, 'bio53.recall.12.v1': 1,
+    'reward-v1': 1,
+    'bubbleHigh': 1, 'tetrisHigh': 1, 'kartBest': 1,
+    'kartHeroAnimal': 1, 'gameCharColor': 1,
+    'raceCoins': 1, 'raceOwned': 1, 'raceSel': 1
+  };
+  var BACKUP_KEY_PATTERNS = [
+    /^hist-recall-v1-\d+$/,
+    /^civics7-unit\d+-quick-quiz-v1$/,
+    /^geo7\.tw\.[A-Za-z0-9_.-]+\.v1$/,
+    /^bio\d+\.(?:tw\.30|recall\.12)\.v1$/
+  ];
+  var BACKUP_PLAIN_KEYS = {
+    'bubbleHigh': 1, 'tetrisHigh': 1, 'kartHeroAnimal': 1,
+    'gameCharColor': 1, 'raceCoins': 1, 'raceSel': 1
+  };
+
+  function isBackupKey(key) {
+    if (typeof key !== 'string') return false;
+    if (BACKUP_EXACT_KEYS[key]) return true;
+    return BACKUP_KEY_PATTERNS.some(function (re) { return re.test(key); });
+  }
+  function collectBackupData(storage) {
+    storage = storage || localStorage;
+    var data = {};
+    for (var i = 0; i < storage.length; i++) {
+      var key = storage.key(i);
+      if (key && isBackupKey(key)) data[key] = storage.getItem(key);
+    }
+    return data;
+  }
+  function canonicalBackupData(data) {
+    var out = {};
+    Object.keys(data).sort().forEach(function (k) { out[k] = data[k]; });
+    return out;
+  }
+  function backupDataHash(data) {
+    return hash(SALT + '-backup-' + JSON.stringify(canonicalBackupData(data)));
+  }
+  function createBackup(now) {
+    var data = canonicalBackupData(collectBackupData());
+    return {
+      format: 'history-practice-backup',
+      version: 1,
+      exportedAt: (now || new Date()).toISOString(),
+      data: data,
+      checksum: backupDataHash(data)
+    };
+  }
+  function validateRewardRaw(raw) {
+    try {
+      var data = JSON.parse(raw);
+      if (!data || typeof data.coins !== 'number' || !Array.isArray(data.practice) ||
+          !Array.isArray(data.games) || typeof data.paid !== 'object' || data.paid === null ||
+          Array.isArray(data.paid)) return false;
+      if (data.units === undefined) {
+        var oldBody = JSON.stringify({ coins: data.coins, practice: data.practice,
+                                       games: data.games, paid: data.paid });
+        return data.checksum === hash(SALT + oldBody);
+      }
+      if (typeof data.units !== 'object' || data.units === null || Array.isArray(data.units)) return false;
+      return data.checksum === hash(SALT + bodyOf(data));
+    } catch (e) { return false; }
+  }
+  function validateBackup(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+      return { ok: false, error: '備份檔格式不正確。' };
+    }
+    if (obj.format !== 'history-practice-backup' || obj.version !== 1 ||
+        !obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data) ||
+        typeof obj.checksum !== 'string') {
+      return { ok: false, error: '這不是本站的備份檔，或版本不支援。' };
+    }
+    var keys = Object.keys(obj.data);
+    if (keys.length > 200) return { ok: false, error: '備份檔內容異常（項目過多）。' };
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i], value = obj.data[key];
+      if (!isBackupKey(key)) return { ok: false, error: '備份檔含有不屬於本站的資料，已擋下。' };
+      if (typeof value !== 'string' || value.length > 5000000) {
+        return { ok: false, error: '備份檔內容異常，已擋下。' };
+      }
+      if (!BACKUP_PLAIN_KEYS[key]) {
+        try { JSON.parse(value); }
+        catch (e) { return { ok: false, error: '備份檔中「' + key + '」資料損壞，已擋下。' }; }
+      }
+    }
+    if (obj.checksum !== backupDataHash(obj.data)) {
+      return { ok: false, error: '備份檔檢查碼不通過，檔案可能損壞或被改過，已擋下。' };
+    }
+    if (obj.data[KEY] !== undefined && !validateRewardRaw(obj.data[KEY])) {
+      return { ok: false, error: '備份檔的金幣／紀錄檢查不通過，已擋下。' };
+    }
+    return { ok: true, data: canonicalBackupData(obj.data), exportedAt: obj.exportedAt || '' };
+  }
+  function restoreBackup(obj, storage) {
+    storage = storage || localStorage;
+    var checked = validateBackup(obj);
+    if (!checked.ok) return checked;
+    var before = collectBackupData(storage);
+    try {
+      Object.keys(before).forEach(function (k) { storage.removeItem(k); });
+      Object.keys(checked.data).forEach(function (k) { storage.setItem(k, checked.data[k]); });
+    } catch (e) {
+      try {
+        Object.keys(collectBackupData(storage)).forEach(function (k) { storage.removeItem(k); });
+        Object.keys(before).forEach(function (k) { storage.setItem(k, before[k]); });
+      } catch (rollbackError) { /* 盡力回復；原錯誤仍回報 */ }
+      return { ok: false, error: '還原寫入失敗，已回復原有資料。' };
+    }
+    return { ok: true, count: Object.keys(checked.data).length, exportedAt: checked.exportedAt };
+  }
+
   window.Reward = {
     GAMES: GAMES,
     load: load, save: save, todayStr: todayStr, coinsFor: coinsFor,
@@ -322,6 +444,10 @@
     canPlay: canPlay, spend: spend,
     recordGame: recordGame, showBanner: showBanner, guardGame: guardGame,
     esc: esc, tamperNotice: tamperNotice,
+    backup: {
+      isBackupKey: isBackupKey, collect: collectBackupData, create: createBackup,
+      validate: validateBackup, restore: restoreBackup
+    },
     _hash: hash, _fresh: fresh
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tamperNotice);
