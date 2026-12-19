@@ -66,7 +66,7 @@ const THEMES = [
 const MODES = [
   { id:"classic",  name:"經典模式",   desc:"標準規則，5 分鐘慢慢疊，越疊越快！", time:300, scoreMul:1, speedMul:1 },
   { id:"obstacle", name:"障礙行模式", desc:"底部預置 4 行障礙，先挖洞清掉它們！", time:300, scoreMul:1, speedMul:1 },
-  { id:"rush",     name:"限時衝分",   desc:"只有 3 分鐘！計分加倍，但下落超快！", time:180, scoreMul:2, speedMul:0.55 }
+  { id:"rush",     name:"限時衝分",   desc:"5 分鐘計分加倍，下落超快！", time:300, scoreMul:2, speedMul:0.55 }
 ];
 let modeIdx = 0, themeIdx = 0;
 function randomDraw() {
@@ -115,16 +115,92 @@ let particles = [], floaters = [];
 let reaction = { type:"idle", t:0, dur:0 };
 let banner = { text:"", sub:"", t:0, dur:0 };
 let overReason = "";
-/* 提早結束免費重玩：第一局 3 分鐘內結束才有，只限一次 */
-const FREE_REPLAY_LIMIT = 180;
-let sessionGameNumber = 0;          // 1=第一局，2=免費重玩局
-let freeReplayAvailable = false;
-let freeReplayUsed = false;
 let lastRunSeconds = 0;
 let sessionScores = [];
-function isFreeReplayEligible(seconds, gameNumber) {
-  return gameNumber === 1 && seconds < FREE_REPLAY_LIMIT;
+let rescuePrompt = false, rescuePromptAnim = 0, rescueAnim = null, rescueCount = 0, rescueLevelPenalty = 0, pendingRescueSpawn = null;
+let rescueRect = { x: W / 2 - 150, y: 392, w: 300, h: 58 };
+/* ---------- 視覺平滑層（判定與視覺分離：邏輯格子/碰撞/鎖定/計分不變，只插值渲染） ---------- */
+let vis = { x: 0, y: 0, spawnT: 1 };   // 目前方塊的浮點渲染位置（格為單位）
+let rotAnim = null;                     // {t,dur,dir,from:[{dx,dy}],to:[{dx,dy}]} 旋轉插值
+let hardAnims = [];                     // 硬降滑下動畫（邏輯已鎖定，純視覺）
+let shake = { t: 1, dur: 0.28, amp: 0 };
+let rescueFade = 0, overlayT = 1, prevState = state, previewT = 1, holdT = 1;
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const easeInOutQuad = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+const easeOutCubic = p => 1 - Math.pow(1 - p, 3);
+function startShake(amp, dur) { shake = { t: 0, dur: dur || 0.28, amp }; }
+function shapeOffsets(shape) {
+  const n = shape.length, out = [];
+  shape.forEach((row, r) => row.forEach((v, c) => {
+    if (v) out.push({ dx: c + 0.5 - n / 2, dy: r + 0.5 - n / 2 });
+  }));
+  return out;
 }
+function rotOffsetAt(anim, p, i) {
+  const f = anim.from[i], t = anim.to[i], e = easeInOutQuad(clamp01(p));
+  const r0 = Math.hypot(f.dx, f.dy), r1 = Math.hypot(t.dx, t.dy);
+  if (r0 < 0.01 || r1 < 0.01) return { dx: f.dx + (t.dx - f.dx) * e, dy: f.dy + (t.dy - f.dy) * e };
+  let da = Math.atan2(t.dy, t.dx) - Math.atan2(f.dy, f.dx);
+  while (da > Math.PI) da -= Math.PI * 2;
+  while (da < -Math.PI) da += Math.PI * 2;
+  if (anim.dir > 0 && da < -0.2) da += Math.PI * 2;   // 沿旋轉方向繞，不走捷徑反轉
+  if (anim.dir < 0 && da > 0.2) da -= Math.PI * 2;
+  const a = Math.atan2(f.dy, f.dx) + da * e, r = r0 + (r1 - r0) * e;
+  return { dx: Math.cos(a) * r, dy: Math.sin(a) * r };
+}
+function currentCellOffsets() {
+  if (rotAnim) {
+    const p = Math.min(1, rotAnim.t / rotAnim.dur);
+    return rotAnim.from.map((_, i) => rotOffsetAt(rotAnim, p, i));
+  }
+  return shapeOffsets(cur.shape);
+}
+function clearingVisual() {
+  if (!clearing) return { fadeP: 0, fallP: 0 };
+  return {
+    fadeP: clamp01(clearing.t / 0.18),
+    fallP: easeInOutQuad(clamp01((clearing.t - 0.14) / Math.max(0.01, clearing.dur - 0.14)))
+  };
+}
+function landHardAnim(a) {
+  a.shape.forEach((row, r) => row.forEach((v, c) => {
+    if (v) burst(BX + (a.x + c + 0.5) * CELL, BY + (a.yTo + r + 1) * CELL,
+                 PIECE_COLORS[a.type].light, 3, 150);
+  }));
+  startShake(Math.min(4.2, 1.6 + a.dist * 0.16), 0.26);
+}
+function updateVisual(dt) {
+  dt = Math.max(0, Math.min(0.05, dt));          // dt 上限夾住，卡頓不跳格
+  if (state !== prevState) { overlayT = 0; prevState = state; }
+  else overlayT = Math.min(1, overlayT + dt / 0.30);
+  if (state === "paused") return;                // 暫停全凍結（overlay 淡入除外）
+  previewT = Math.min(1, previewT + dt / 0.18);
+  holdT = Math.min(1, holdT + dt / 0.18);
+  if (rescueFade > 0) rescueFade = Math.max(0, rescueFade - dt / 0.20);
+  if (shake.t < shake.dur) shake.t += dt;
+  for (const a of hardAnims) a.t += dt;
+  const landed = hardAnims.filter(a => a.t >= a.dur);
+  if (landed.length) {
+    hardAnims = hardAnims.filter(a => a.t < a.dur);
+    landed.forEach(landHardAnim);                // 落地瞬間才粒子＋震動，與視覺同步
+  }
+  if (rotAnim) { rotAnim.t += dt; if (rotAnim.t >= rotAnim.dur) rotAnim = null; }
+  if (!cur) return;
+  vis.spawnT = Math.min(1, vis.spawnT + dt / 0.14);
+  const interval = softHeld ? 28 : dropInterval();
+  const grounded = collides(cur.shape, cur.x, cur.y + 1);
+  /* 下落：目標 y = 邏輯格 + 本格進度，格界處連續（y+~1 → y+1+0）；接地時目標=邏輯格不穿地 */
+  const targetY = grounded ? cur.y : cur.y + Math.min(0.999, dropAcc / interval);
+  const kx = 1 - Math.exp(-34 * dt);             // 橫移指數追趕：快跟手、不遲鈍
+  const stepX = (cur.x - vis.x) * kx;
+  vis.x += Math.max(-36 * dt, Math.min(36 * dt, stepX));   // 連按多格時限速，不一幀竄太遠
+  if (Math.abs(cur.x - vis.x) < 0.001) vis.x = cur.x;
+  /* y 限速追趕：上限隨下落速度縮放，軟降/踢牆/出生偏移都平滑收斂，鎖定前已貼齊不回跳 */
+  const maxStep = (1000 / interval * 1.25 + 3) * dt;
+  const dy = targetY - vis.y;
+  vis.y += Math.max(-maxStep, Math.min(maxStep, dy));
+}
+
 function fmtRunTime(sec) {
   sec = Math.max(0, Math.floor(sec));
   return Math.floor(sec / 60) + " 分 " + String(sec % 60).padStart(2, "0") + " 秒";
@@ -204,8 +280,9 @@ function spawn(type) {
   const x = Math.floor((COLS - shape[0].length) / 2);
   const y = type === "I" ? -1 : 0;
   cur = { type, shape, x, y };
+  vis = { x, y: y - 0.45, spawnT: 0 }; rotAnim = null; previewT = 0;
   dropAcc = 0; lockTimer = 0; lockResets = 0;
-  if (collides(shape, x, y)) gameOver("疊到頂啦！", true);
+  if (collides(shape, x, y)) triggerRescue("current");
 }
 function spawnNext() {
   ensureQueue();
@@ -215,7 +292,7 @@ function spawnNext() {
 }
 function calcLevel() {
   const base = 1 + Math.floor(lines / 10) + Math.floor(elapsed / 75);
-  return base + (mode().id === "rush" ? 3 : 0);
+  return Math.max(1, base + (mode().id === "rush" ? 3 : 0) - rescueLevelPenalty);
 }
 function dropInterval() {
   const base = Math.max(45, 780 * Math.pow(0.82, level - 1));
@@ -223,33 +300,25 @@ function dropInterval() {
 }
 function setReaction(type, dur) { reaction = { type, t: 0, dur: dur || 0.9 }; }
 function addFloater(text, x, y, color, size) {
-  floaters.push({ text, x, y, color: color || "#fff", size: size || 30, t: 0, dur: 1.4 });
+  floaters.push({ text, x, y, vy: -64, color: color || "#fff", size: size || 30, t: 0, dur: 1.4 });
 }
 function burst(cx, cy, color, n, speed) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = (0.3 + Math.random() * 0.7) * (speed || 260);
+    const col = Array.isArray(color) ? color[Math.floor(Math.random() * color.length)] : color;
     particles.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120,
-      life: 0, dur: 0.55 + Math.random() * 0.6, r: 2.5 + Math.random() * 4, color });
+      life: 0, dur: 0.55 + Math.random() * 0.6, r: 2.5 + Math.random() * 4, color: col });
   }
 }
 
-function startGame(isFreeReplay) {
-  if (state === "playing" || state === "paused") return;  // 連按開始不重開本局
+function startGame() {
+  if (state === "playing" || state === "paused") return;
   ensureAudio();
   softHeld = false;
   newRecord = false;
-  if (isFreeReplay) {
-    /* 免費重玩局重新計時 5 分鐘：不抽 3 分鐘的限時衝分模式 */
-    if (mode().time < 300) modeIdx = Math.floor(Math.random() * 2);
-    sessionGameNumber = 2;
-    freeReplayUsed = true;
-    freeReplayAvailable = false;
-  } else {
-    sessionGameNumber = 1;
-    freeReplayUsed = false;
-    freeReplayAvailable = false;
-    sessionScores = [];
-  }
+  sessionScores = [];
+  rescuePrompt = false; rescuePromptAnim = 0; rescueAnim = null; rescueCount = 0; rescueLevelPenalty = 0; pendingRescueSpawn = null;
+  hardAnims = []; rotAnim = null; rescueFade = 0; shake.t = shake.dur;
   board = emptyBoard();
   if (mode().id === "obstacle") {
     // 底部 4 行障礙：每行隨機留 2~3 個洞
@@ -272,7 +341,42 @@ function startGame(isFreeReplay) {
   spawnNext();
   sfx.start();
 }
-function gameOver(reason, toppedOut) {
+function triggerRescue(spawnKind) {
+  if (state !== "playing" || rescuePrompt || rescueAnim) return;
+  if (timeLeft <= 0) { gameOver("時間到！結算囉"); return; }
+  /* 堆滿不開新局：跳救援提示，等待期間計時暫停，按繼續才清除下方 2/3 原地接著玩 */
+  rescuePrompt = true; rescuePromptAnim = 0; rescueFade = 0;
+  pendingRescueSpawn = spawnKind;   // "current"=重生目前方塊，"next"=抽下一塊
+  softHeld = false;
+  setReaction("surprise", 1.2);
+  tone(392, 0.22, "triangle", 0.13, 0.05); tone(587, 0.26, "triangle", 0.13, 0.27);
+}
+function confirmRescue() {
+  if (!rescuePrompt || state !== "playing") return;
+  rescuePrompt = false; rescuePromptAnim = 0; rescueFade = 1; hardAnims = [];
+  rescueCount++;
+  rescueLevelPenalty++;   /* 速度微降一級，避免馬上又堆滿 */
+  const removeRows = Math.round(ROWS * 2 / 3);
+  const keepRows = ROWS - removeRows;
+  const cells = [], removed = [];
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++) {
+      const v = board[r][c];
+      if (!v) continue;
+      if (r < keepRows) cells.push({ x: c, yFrom: r, yTo: r + removeRows, type: v });
+      else removed.push({ x: c, y: r, type: v });
+    }
+  const newBoard = emptyBoard();
+  for (const cell of cells) newBoard[cell.yTo][cell.x] = cell.type;
+  board = newBoard;
+  rescueAnim = { t: 0, dur: 0.75, cells, removed, removeRows };
+  clearing = null;
+  level = calcLevel();
+  banner = { text: "🛟 救援！清除 2/3", sub: "分數保留・速度微降・剩 " + fmtTime(timeLeft), t: 0, dur: 1.8 };
+  burst(BX + BW / 2, BY + BH * 0.72, ["#ffd23e", "#7ee8fa", "#ffffff"], 46, 320);
+  sfx.clear(3);
+}
+function gameOver(reason) {
   if (state === "over") return;   // 結算只觸發一次
   state = "over";
   overReason = reason;
@@ -287,10 +391,8 @@ function gameOver(reason, toppedOut) {
     level = calcLevel();
   }
   lastRunSeconds = elapsed;
-  sessionScores[sessionGameNumber - 1] = score;
-  // 只有「3 分鐘內疊頂」才給免費重玩；時間到結算（撐滿 3/5 分鐘）不給，
-  // 也避免限時衝分 elapsed 浮點誤差略小於 180 時誤給
-  freeReplayAvailable = !!toppedOut && isFreeReplayEligible(lastRunSeconds, sessionGameNumber) && !freeReplayUsed;
+  sessionScores = [score];
+  rescuePrompt = false; rescueAnim = null; rotAnim = null;
   cur = null;
   newRecord = score > high;
   if (newRecord) {
@@ -302,7 +404,11 @@ function gameOver(reason, toppedOut) {
 }
 
 function tryMove(dx) {
-  if (!cur || collides(cur.shape, cur.x + dx, cur.y)) return false;
+  if (!cur) return false;
+  if (collides(cur.shape, cur.x + dx, cur.y)) {
+    if (Math.abs(vis.x - cur.x) < 0.08) vis.x += dx * 0.05;   // 撞牆小回彈，vis 追趕自動收回
+    return false;
+  }
   cur.x += dx;
   if (collides(cur.shape, cur.x, cur.y + 1) && lockResets < 12) { lockTimer = 0; lockResets++; }
   sfx.move();
@@ -310,6 +416,7 @@ function tryMove(dx) {
 }
 function rotate(dir) {
   if (!cur || cur.type === "O") return;
+  const fromCells = currentCellOffsets();   // 含進行中旋轉的當前插值位置，連旋不跳
   const s = cur.shape, n = s.length;
   const rot = Array.from({ length: n }, () => Array(n).fill(0));
   for (let r = 0; r < n; r++)
@@ -319,7 +426,18 @@ function rotate(dir) {
   const kicks = [[0,0],[-1,0],[1,0],[-2,0],[2,0],[0,-1],[-1,-1],[1,-1],[0,1]];
   for (const [kx, ky] of kicks) {
     if (!collides(rot, cur.x + kx, cur.y + ky)) {
-      cur.shape = rot; cur.x += kx; cur.y += ky;
+      cur.shape = rot; cur.x += kx; cur.y += ky;   // 踢牆位移由 vis 追趕平滑
+      const toRaw = shapeOffsets(rot), used = new Set();
+      const toCells = fromCells.map(f => {
+        let best = -1, bd = 1e9;
+        toRaw.forEach((t, i) => {
+          if (used.has(i)) return;
+          const d = (t.dx - f.dx) ** 2 + (t.dy - f.dy) ** 2;
+          if (d < bd) { bd = d; best = i; }
+        });
+        used.add(best); return toRaw[best];
+      });
+      rotAnim = { t: 0, dur: 0.14, dir, from: fromCells, to: toCells };
       if (collides(cur.shape, cur.x, cur.y + 1) && lockResets < 12) { lockTimer = 0; lockResets++; }
       sfx.rotate();
       return;
@@ -334,15 +452,16 @@ function dropY() {  // 硬降落點計算（不顯示提示）
 function hardDrop() {
   if (!cur) return;
   const gy = dropY(), dist = gy - cur.y;
+  const anim = { type: cur.type, shape: cur.shape, x: cur.x, yFrom: cur.y, yTo: gy,
+                 t: 0, dur: Math.max(0.10, Math.min(0.20, 0.08 + dist * 0.007)), dist, cells: [] };
+  cur.shape.forEach((row, r) => row.forEach((v, c) => {
+    if (v) anim.cells.push((cur.x + c) + "," + (gy + r));
+  }));
   cur.y = gy;
   score += dist * 2;
-  // 落地塵土粒子
-  for (let r = 0; r < cur.shape.length; r++)
-    for (let c = 0; c < cur.shape[r].length; c++)
-      if (cur.shape[r][c])
-        burst(BX + (cur.x + c + 0.5) * CELL, BY + (cur.y + r + 1) * CELL,
-              PIECE_COLORS[cur.type].light, 3, 150);
   sfx.hard();
+  if (dist > 0) hardAnims.push(anim);   // 邏輯立即鎖定/抽下一塊，視覺快速滑下不拖節奏
+  else landHardAnim(anim);
   lockPiece();
 }
 function softStep() {
@@ -352,7 +471,7 @@ function softStep() {
 function doHold() {
   if (!cur || !canHold) return;
   const t = cur.type;
-  canHold = false;
+  canHold = false; holdT = 0;
   sfx.hold();
   if (holdType === null) { holdType = t; ensureQueue(); spawn(queue.shift()); ensureQueue(); }
   else { const swap = holdType; holdType = t; spawn(swap); }
@@ -369,7 +488,7 @@ function lockPiece() {
     }
   cur = null;
   sfx.lock();
-  if (aboveTop) { gameOver("疊到頂啦！", true); return; }
+  if (aboveTop) { triggerRescue("next"); return; }
 
   const full = [];
   for (let r = 0; r < ROWS; r++) if (board[r].every(v => v)) full.push(r);
@@ -406,7 +525,7 @@ function lockPiece() {
     sfx.clear(n);
   }
   if (combo >= 1) addFloater(combo + " 連擊 COMBO!", BX + BW / 2, midY + 26, theme().accent, 28);
-  clearing = { rows: full, t: 0, dur: 0.30 };
+  clearing = { rows: full, t: 0, dur: 0.34 };   // 淡出縮小＋上方平滑落下
 }
 function finishClear() {
   const n = clearing.rows.length;
@@ -420,6 +539,7 @@ function finishClear() {
     addFloater("LEVEL UP! Lv." + level, BX + BW / 2, BY + 120, theme().accent, 34);
     sfx.level();
   }
+  startShake(1 + n * 0.7, 0.24);   // 塌陷落地小震動（連續衰減）
   spawnNext();
 }
 
@@ -432,12 +552,22 @@ function update(dt) {
     p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 620 * dt;
   }
   particles = particles.filter(p => p.life < p.dur);
-  for (const f of floaters) { f.t += dt; f.y -= 42 * dt; }
+  for (const f of floaters) { f.t += dt; f.y += f.vy * dt; f.vy += (-14 - f.vy) * Math.min(1, dt * 3); }
   floaters = floaters.filter(f => f.t < f.dur);
   if (reaction.t < reaction.dur) reaction.t += dt;
   if (banner.t < banner.dur) banner.t += dt;
 
   if (state !== "playing") return;
+  if (rescuePrompt) { rescuePromptAnim = Math.min(1, rescuePromptAnim + dt / 0.32); return; }  /* 等待接關：計時暫停 */
+  if (rescueAnim) {
+    rescueAnim.t += dt;
+    if (rescueAnim.t >= rescueAnim.dur) {
+      const kind = pendingRescueSpawn; pendingRescueSpawn = null; rescueAnim = null;
+      startShake(2, 0.25);
+      if (kind === "current" && cur) spawn(cur.type); else spawnNext();
+    }
+    return;   /* 救援動畫期間計時暫停，方塊平滑落下 */
+  }
 
   elapsed += dt;
   timeLeft -= dt;
@@ -544,10 +674,11 @@ function drawDino(cx, groundY, scale, now) {
   const active = reaction.t < reaction.dur;
   const p = active ? reaction.t / reaction.dur : 0;
   let jump = 0, armUp = 0;
+  const env = active ? Math.sin(Math.PI * Math.min(1, p)) : 0;   // 反應起訖振幅包絡連續
   if (active && (reaction.type === "jump" || reaction.type === "cheer"))
-    jump = Math.abs(Math.sin(p * Math.PI * (reaction.type === "cheer" ? 2 : 1))) * 40;
+    jump = (1 - Math.cos(2 * Math.PI * p * (reaction.type === "cheer" ? 2 : 1))) / 2 * 40;
   if (active && reaction.type === "cheer") armUp = Math.sin(p * Math.PI);
-  const bob = active ? 0 : Math.round(Math.sin(now * 2.4) * 2);
+  const bob = Math.sin(now * 2.4) * 2;   // 不取整、不因反應切換而跳，相位連續
   const surprised = active && reaction.type === "surprise";
   const happy = active && reaction.type === "cheer";
   const skin = "#f2c184", skinD = "#d99a5b", hair = "#5b3a1e", pants = "#2b4c9b", pantsD = "#1e3570";
@@ -562,7 +693,7 @@ function drawDino(cx, groundY, scale, now) {
   ctx.imageSmoothingEnabled = false;
 
   // 腿（方塊褲管）與鞋
-  const legSwing = happy ? Math.sin(now * 16) * 7 : 0;
+  const legSwing = happy ? Math.sin(now * 16) * 7 * env : 0;
   pxRect(-30, -52 + Math.max(0, legSwing), 24, 44, pants);
   pxRect(6, -52 + Math.max(0, -legSwing), 24, 44, pantsD);
   pxRect(-34, -12 + Math.max(0, legSwing), 30, 12, "#3a3f4a");   // 鞋
@@ -581,7 +712,7 @@ function drawDino(cx, groundY, scale, now) {
   pxRect(-36, -58, 72, 8, col.dark);                  // 下擺
 
   // 手臂（方塊袖＋方塊手，歡呼舉高揮動）
-  const wave = happy ? Math.sin(now * 18) * 0.4 : 0;
+  const wave = happy ? Math.sin(now * 18) * 0.4 * env : 0;
   ctx.save(); ctx.translate(36, -106); ctx.rotate(-0.18 - armUp * 2.5 + wave);
   pxRect(0, -10, 20, 48, col.main); pxRect(0, -10, 20, 10, col.light);
   pxRect(1, 38, 18, 18, skin); ctx.restore();
@@ -656,30 +787,34 @@ function drawBackground(now) {
   for (let x = 0; x <= W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
   for (let y = 0; y <= H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
   // 電路走線（直角折線＋節點，依 decoDots 固定生成）
+  const drift = d => ({ x: d.x + Math.sin(now * 0.35 + d.ph) * 10,
+                        y: d.y + Math.cos(now * 0.28 + d.ph * 1.7) * 8 });   // 主題元素連續漂移
   ctx.strokeStyle = th.accent; ctx.globalAlpha = 0.20; ctx.lineWidth = 2;
   for (let i = 0; i < decoDots.length; i += 5) {
-    const d = decoDots[i], nx = decoDots[(i + 7) % decoDots.length];
+    const d = drift(decoDots[i]), nx = drift(decoDots[(i + 7) % decoDots.length]);
     ctx.beginPath();
     ctx.moveTo(d.x, d.y); ctx.lineTo(nx.x, d.y); ctx.lineTo(nx.x, nx.y);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
   for (const d of decoDots) {
+    const pos = drift(d);
     const tw = 0.35 + 0.65 * Math.abs(Math.sin(now * 1.6 + d.ph));
     ctx.globalAlpha = tw * 0.85;
     ctx.fillStyle = th.deco;
     const r = d.r * 1.6;
-    ctx.fillRect(d.x - r / 2, d.y - r / 2, r, r);      // 方形節點
+    ctx.fillRect(pos.x - r / 2, pos.y - r / 2, r, r);      // 方形節點
     ctx.globalAlpha = tw * 0.35;
     ctx.strokeStyle = th.accent; ctx.lineWidth = 1;
-    ctx.strokeRect(d.x - r, d.y - r, r * 2, r * 2);
+    ctx.strokeRect(pos.x - r, pos.y - r, r * 2, r * 2);
   }
   ctx.globalAlpha = 1;
-  // 掃描光帶
-  const scanY = ((now * 46) % (H + 180)) - 90;
+  // 掃描光帶（wrap 處 alpha 包絡歸零，不硬切回頂）
+  const scanP = ((now * 46) % (H + 180)) / (H + 180);
+  const scanY = scanP * (H + 180) - 90;
   const sg = ctx.createLinearGradient(0, scanY - 60, 0, scanY + 60);
   sg.addColorStop(0, "rgba(255,255,255,0)");
-  sg.addColorStop(0.5, "rgba(255,255,255,.07)");
+  sg.addColorStop(0.5, "rgba(255,255,255," + (0.07 * Math.sin(Math.PI * scanP)).toFixed(3) + ")");
   sg.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = sg; ctx.fillRect(0, scanY - 60, W, 120);
   // 中央光暈
@@ -747,11 +882,11 @@ function drawGame(now) {
   text(muted ? "🔇 已靜音（M）" : "🔊 音效開（M）", 182, 248, 15, th.sub);
   text("←→ 移動　↓ 軟降　空白 硬降", 182, 276, 14, th.sub);
   text("↑/X 順旋　Z 逆旋　C 暫存", 182, 300, 14, th.sub);
-  text("本局用時 " + fmtRunTime(elapsed) + "・第 " + sessionGameNumber + " 局" + (sessionGameNumber === 2 ? "（免費重玩）" : ""), 182, 328, 14, th.accent);
+  text("剩餘 " + fmtTime(timeLeft) + "・救援 × " + rescueCount + "・滿 5 分鐘結算", 182, 328, 14, th.accent);
 
   // 暫存面板 + 方塊夥伴
   panel(56, BY, 252, 142, "暫存 HOLD（C）");
-  if (holdType) drawMiniPiece(holdType, 182, BY + 88, 26, canHold ? 1 : 0.32);
+  if (holdType) { const he = easeOutCubic(holdT); drawMiniPiece(holdType, 182, BY + 88 + (1 - he) * 10, 26, (canHold ? 1 : 0.32) * (0.35 + 0.65 * he)); }
   else text("—", 182, BY + 88, 26, th.sub);
   drawDino(182, 648, 1.18, now);
   if (combo >= 1 && state === "playing")
@@ -760,23 +895,31 @@ function drawGame(now) {
   // 下一個（預覽 3 個）
   panel(692, BY, 252, 336, "下一個 NEXT");
   ensureQueue();
+  const pe = easeOutCubic(previewT);
   for (let i = 0; i < 3; i++) {
     const cy = BY + 92 + i * 96;
     if (i > 0) {
       ctx.strokeStyle = th.grid; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(716, cy - 48); ctx.lineTo(920, cy - 48); ctx.stroke();
     }
-    drawMiniPiece(queue[i], 818, cy, i === 0 ? 27 : 22, i === 0 ? 1 : 0.75);
+    drawMiniPiece(queue[i], 818, cy + (1 - pe) * 12, i === 0 ? 27 : 22, (i === 0 ? 1 : 0.75) * (0.35 + 0.65 * pe));
   }
   // 模式 / 主題資訊
   panel(692, BY + 356, 252, 224, "本局設定");
   text(mode().name, 818, BY + 408, 24, th.accent);
   text("主題：" + th.name, 818, BY + 442, 18, th.text);
   text("計分 ×" + mode().scoreMul + "　限時 " + fmtTime(mode().time), 818, BY + 474, 16, th.sub);
-  text("P 暫停　M 靜音", 818, BY + 516, 15, th.sub);
+  text("P 暫停　M 靜音　Esc 主動結束", 818, BY + 516, 15, th.sub);
   text("空白鍵 = 硬降", 818, BY + 544, 15, th.sub);
 
-  // 棋盤
+  // 棋盤（震動：連續衰減噪聲，t=0 位移為 0）
+  let shakeX = 0, shakeY = 0;
+  if (shake.t < shake.dur) {
+    const env = Math.pow(1 - shake.t / shake.dur, 1.6);
+    shakeX = shake.amp * env * Math.sin(shake.t * 78);
+    shakeY = shake.amp * 0.55 * env * Math.sin(shake.t * 101);
+  }
+  ctx.save(); ctx.translate(shakeX, shakeY);
   ctx.save();
   ctx.shadowColor = th.accent; ctx.shadowBlur = 22;
   rr(BX - 6, BY - 6, BW + 12, BH + 12, 14);
@@ -791,32 +934,71 @@ function drawGame(now) {
   for (let r = 1; r < ROWS; r++) {
     ctx.beginPath(); ctx.moveTo(BX, BY + r * CELL); ctx.lineTo(BX + BW, BY + r * CELL); ctx.stroke();
   }
-  // 已落定方塊
-  const clearingRows = clearing ? clearing.rows : [];
-  for (let r = 0; r < ROWS; r++)
-    for (let c = 0; c < COLS; c++) {
-      const v = board[r][c];
-      if (!v) continue;
-      drawBlock(BX + c * CELL, BY + r * CELL, CELL, v);
-      if (clearingRows.includes(r)) {
-        const flash = Math.abs(Math.sin((clearing.t / clearing.dur) * Math.PI * 3));
-        ctx.fillStyle = "rgba(255,255,255," + (0.35 + flash * 0.6) + ")";
-        rr(BX + c * CELL + 1, BY + r * CELL + 1, CELL - 2, CELL - 2, 6); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.rect(BX, BY, BW, BH); ctx.clip();
+  if (rescueAnim) {
+    const p = Math.min(1, rescueAnim.t / rescueAnim.dur);
+    const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    for (const cell of rescueAnim.removed) {
+      const shrink = CELL * (1 - e * 0.55);
+      drawBlock(BX + cell.x * CELL + (CELL - shrink) / 2, BY + cell.y * CELL + (CELL - shrink) / 2, shrink, cell.type, 1 - e);
+    }
+    for (const cell of rescueAnim.cells) {
+      const y = cell.yFrom + (cell.yTo - cell.yFrom) * e;
+      drawBlock(BX + cell.x * CELL, BY + y * CELL, CELL, cell.type);
+    }
+  } else {
+    const hidden = new Set();
+    hardAnims.forEach(a => a.cells.forEach(k => hidden.add(k)));
+    const cv = clearingVisual();
+    const clearingRows = clearing ? clearing.rows : [];
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++) {
+        const v = board[r][c];
+        if (!v || hidden.has(c + "," + r)) continue;
+        if (clearingRows.includes(r)) {
+          // 被消列：淡出＋縮小（閃光 alpha 連續 sin，起訖皆 0）
+          const e = easeInOutQuad(cv.fadeP), size = CELL * (1 - 0.45 * e), off = (CELL - size) / 2;
+          drawBlock(BX + c * CELL + off, BY + r * CELL + off, size, v, 1 - cv.fadeP);
+          ctx.fillStyle = "rgba(255,255,255," + (Math.sin(Math.PI * cv.fadeP) * 0.55).toFixed(3) + ")";
+          rr(BX + c * CELL + off + 1, BY + r * CELL + off + 1, size - 2, size - 2, 6); ctx.fill();
+        } else {
+          // 上方列：平滑落下被消列數，finishClear 時正好貼齊新格不跳
+          const drop = clearingRows.filter(cr => cr > r).length;
+          drawBlock(BX + c * CELL, BY + (r + drop * cv.fallP) * CELL, CELL, v);
+        }
+      }
+    // 硬降滑下（邏輯已鎖定、下一塊已可操作；目的地格先隱藏，滑到才現身＋殘影）
+    for (const a of hardAnims) {
+      for (const [lag, alpha] of [[0.056, 0.10], [0.028, 0.18], [0, 1]]) {
+        const pp = clamp01((a.t - lag) / a.dur);
+        const yy = a.yFrom + (a.yTo - a.yFrom) * Math.pow(pp, 1.6);
+        a.shape.forEach((row, r) => row.forEach((v, c) => {
+          if (v) drawBlock(BX + (a.x + c) * CELL, BY + (yy + r) * CELL, CELL, a.type, alpha);
+        }));
       }
     }
-  // 目前方塊（不顯示落點提示）
-  if (cur && state !== "over") {
-    cur.shape.forEach((row, r) => row.forEach((v, c) => {
-      if (v && cur.y + r >= 0) drawBlock(BX + (cur.x + c) * CELL, BY + (cur.y + r) * CELL, CELL, cur.type);
-    }));
+    // 目前方塊（不顯示落點提示）：浮點 vis 位置＋旋轉插值＋出生淡入
+    if (cur && state !== "over" && !rescuePrompt) {
+      const n = cur.shape.length, alpha = easeOutCubic(vis.spawnT);
+      const scale = rotAnim ? 1 - 0.07 * Math.sin(Math.PI * clamp01(rotAnim.t / rotAnim.dur)) : 1;
+      const size = CELL * scale;
+      currentCellOffsets().forEach(o => {
+        const cx = vis.x + n / 2 + o.dx, cy = vis.y + n / 2 + o.dy;
+        drawBlock(BX + cx * CELL - size / 2, BY + cy * CELL - size / 2, size, cur.type, alpha);
+      });
+    }
   }
+  ctx.restore();   // clip
+  ctx.restore();   // shake
 
   drawParticlesAndFloaters();
 
   // 開局橫幅（模式 / 主題）
   if (banner.t < banner.dur && state === "playing") {
-    const a = Math.min(1, (banner.dur - banner.t) / 0.5, banner.t / 0.25 + 0.2);
+    const a = Math.min(1, (banner.dur - banner.t) / 0.5, banner.t / 0.25);
+    const bs = 0.96 + 0.04 * easeOutCubic(clamp01(banner.t / 0.25));
     ctx.save(); ctx.globalAlpha = Math.max(0, a);
+    ctx.translate(BX + BW / 2, BY + 242); ctx.scale(bs, bs); ctx.translate(-(BX + BW / 2), -(BY + 242));
     rr(BX + BW / 2 - 170, BY + 196, 340, 92, 18);
     ctx.fillStyle = "rgba(10,8,28,.78)"; ctx.fill();
     ctx.strokeStyle = th.accent; ctx.lineWidth = 2; ctx.stroke();
@@ -825,36 +1007,65 @@ function drawGame(now) {
     ctx.restore();
   }
 
+  if (rescuePrompt || rescueFade > 0) {
+    const e = rescuePrompt ? 1 - Math.pow(1 - rescuePromptAnim, 3) : easeInOutQuad(rescueFade);
+    ctx.fillStyle = "rgba(8,6,24," + (0.62 * e).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalAlpha = e;
+    ctx.translate(W / 2, 330); ctx.scale(0.92 + 0.08 * e, 0.92 + 0.08 * e); ctx.translate(-W / 2, -330);
+    rr(W / 2 - 300, 196, 600, 286, 24); ctx.fillStyle = th.panel; ctx.fill();
+    ctx.strokeStyle = th.accent; ctx.lineWidth = 2.5; ctx.stroke();
+    text("🧱 疊到頂啦！", W / 2, 248, 40, th.text);
+    text("還沒滿 5 分鐘，可以接關！", W / 2, 296, 25, "#ffd23e");
+    text("清除下方 2/3 方塊・原地繼續・分數保留", W / 2, 334, 20, th.text);
+    text("⏰ 剩餘時間 " + fmtTime(timeLeft) + "（等待時暫停計時）", W / 2, 366, 19, th.accent);
+    const pulse = 1 + Math.sin(now * 4) * 0.025;
+    ctx.save(); ctx.translate(W / 2, rescueRect.y + rescueRect.h / 2); ctx.scale(pulse, pulse);
+    rr(-rescueRect.w / 2, -rescueRect.h / 2, rescueRect.w, rescueRect.h, 29);
+    const rg = ctx.createLinearGradient(-rescueRect.w / 2, 0, rescueRect.w / 2, 0);
+    rg.addColorStop(0, th.accent); rg.addColorStop(1, "#ffd23e");
+    ctx.fillStyle = rg; ctx.fill();
+    text("▶ 繼續接關（Enter）", 0, 1, 24, "#2a1a3a");
+    ctx.restore(); ctx.restore();
+  }
   if (state === "paused") overlayPanel("暫停中", ["按 P 繼續遊戲", "按 M 切換音效"], now);
   if (state === "over") drawGameOver(now);
 }
 function drawParticlesAndFloaters() {
   for (const p of particles) {
-    ctx.globalAlpha = Math.max(0, 1 - p.life / p.dur);
+    const fadeIn = Math.min(1, p.life / 0.045);
+    ctx.globalAlpha = Math.max(0, fadeIn * (1 - p.life / p.dur));
     ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.7 + 0.3 * Math.min(1, p.life / 0.06)), 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
   for (const f of floaters) {
-    const a = Math.min(1, (f.dur - f.t) / 0.4);
+    const a = Math.min(1, f.t / 0.12, (f.dur - f.t) / 0.4);
+    const size = f.size * (0.86 + 0.14 * easeOutCubic(clamp01(f.t / 0.16)));
     ctx.save(); ctx.globalAlpha = Math.max(0, a);
     ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 6;
-    text(f.text, f.x, f.y, f.size, f.color);
+    text(f.text, f.x, f.y, size, f.color);
     ctx.restore();
   }
 }
 function overlayPanel(title, linesArr, now) {
   const th = theme();
-  ctx.fillStyle = "rgba(8,6,24,.62)"; ctx.fillRect(0, 0, W, H);
+  const e = easeOutCubic(overlayT);
+  ctx.fillStyle = "rgba(8,6,24," + (0.62 * e).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = e;
+  ctx.translate(W / 2, H / 2); ctx.scale(0.96 + 0.04 * e, 0.96 + 0.04 * e); ctx.translate(-W / 2, -H / 2);
   rr(W / 2 - 230, H / 2 - 130, 460, 260, 22);
   ctx.fillStyle = th.panel; ctx.fill();
   ctx.strokeStyle = th.accent; ctx.lineWidth = 2.5; ctx.stroke();
   text(title, W / 2, H / 2 - 72, 44, th.text);
   linesArr.forEach((s, i) => text(s, W / 2, H / 2 - 6 + i * 40, 21, th.sub));
+  ctx.restore();
 }
 function drawGameOver(now) {
   const th = theme();
-  ctx.fillStyle = "rgba(8,6,24,.62)"; ctx.fillRect(0, 0, W, H);
+  const e = easeOutCubic(overlayT);
+  ctx.fillStyle = "rgba(8,6,24," + (0.62 * e).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = e;
+  ctx.translate(W / 2, 354); ctx.scale(0.96 + 0.04 * e, 0.96 + 0.04 * e); ctx.translate(-W / 2, -354);
   rr(W / 2 - 280, 92, 560, 524, 24);
   ctx.fillStyle = th.panel; ctx.fill();
   ctx.strokeStyle = th.accent; ctx.lineWidth = 2.5; ctx.stroke();
@@ -867,32 +1078,25 @@ function drawGameOver(now) {
     ["到達等級", "Lv." + level],
     ["最高連擊", maxCombo > 0 ? maxCombo + " 連擊" : "—"],
     ["模式 / 主題", mode().name + " / " + th.name],
-    ["本局用時", fmtRunTime(lastRunSeconds) + "（第 " + sessionGameNumber + " 局）"]
+    ["本局用時", fmtRunTime(lastRunSeconds) + "・救援 " + rescueCount + " 次"]
   ];
   rows.forEach(([k, v], i) => {
     const y = 238 + i * 40;
     text(k, W / 2 - 170, y, 20, th.sub, "left");
     text(v, W / 2 + 170, y, 22, th.text, "right");
   });
-  let replayMsg;
-  if (freeReplayAvailable) {
-    replayMsg = "🎁 本局只玩了 " + fmtRunTime(lastRunSeconds) + "（未滿 3 分鐘），可以免費再玩一次！";
-  } else if (sessionGameNumber === 2) {
-    replayMsg = "這是免費重玩局（第一局 " + (sessionScores[0] || 0) + " 分／本局 " + score + " 分），不再給第三局囉。";
-  } else {
-    replayMsg = "本局玩了 " + fmtRunTime(lastRunSeconds) + "，已撐過 3 分鐘，沒有免費重玩。";
-  }
-  text(replayMsg, W / 2, 526, replayMsg.length > 32 ? 15 : 17, freeReplayAvailable ? "#ffd23e" : th.sub);
+  text("本局玩了 " + fmtRunTime(lastRunSeconds) + "・救援接關 " + rescueCount + " 次", W / 2, 526, 17, th.sub);
   const pulse = 1 + Math.sin(now * 4) * 0.03;
   ctx.save(); ctx.translate(W / 2, 562); ctx.scale(pulse, pulse);
   rr(-230, -26, 460, 52, 26);
   const g = ctx.createLinearGradient(-230, 0, 230, 0);
   g.addColorStop(0, th.accent); g.addColorStop(1, "#ffd23e");
   ctx.fillStyle = g; ctx.fill();
-  text(freeReplayAvailable ? "🎁 提早結束，免費再玩一次！（Enter）" : "Enter 回開始畫面", 0, 1, 21, "#2a1a3a");
+  text("Enter 回開始畫面", 0, 1, 21, "#2a1a3a");
   ctx.restore();
   overBtn = { x: W / 2 - 230, y: 536, w: 460, h: 52 };
   text("Esc 回開始畫面選模式 / 主題 / 角色", W / 2, 602, 16, th.sub);
+  ctx.restore();
 }
 
 /* ---------- 開始畫面 ---------- */
@@ -973,7 +1177,7 @@ function drawStart(now) {
   ];
   help.forEach((s, i) => text(s, rx + rw / 2, 452 + i * 28, 16, th.sub));
   text("最高分：" + high, rx + rw / 2, 540, 17, "#ffd23e");
-  text("⏱ 3 分鐘內疊到頂結束，可免費再玩一次（只限一次）", W / 2, 570, 16, "#ffd23e");
+  text("⏱ 疊到頂可救援接關（清除 2/3），玩滿 5 分鐘才結算", W / 2, 570, 16, "#ffd23e");
 
   // 開始按鈕
   const pulse = 1 + Math.sin(now * 4) * 0.025;
@@ -992,9 +1196,10 @@ function drawStart(now) {
 let lastTs = 0;
 function frame(ts) {
   const now = ts / 1000;
-  const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+  const dt = Math.max(0, Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016));
   lastTs = ts;
   update(dt);
+  updateVisual(dt);
   if (state === "start") drawStart(now);
   else drawGame(now);
   requestAnimationFrame(frame);
@@ -1011,7 +1216,7 @@ function returnToStart() {
   cur = null;
   clearing = null;
   softHeld = false;
-  freeReplayAvailable = false;   // 回開始畫面即放棄本次免費重玩
+  rescuePrompt = false; rescueAnim = null; hardAnims = []; rotAnim = null; rescueFade = 0;
   // 防結算畫面連按 Enter / 連點穿透到開始按鈕、跳過選模式畫面直接開局
   startGuardUntil = Date.now() + 350;
 }
@@ -1031,9 +1236,10 @@ canvas.addEventListener("click", e => {
     if (inRect(x, y, modeKeyBtn) || inRect(x, y, modeBtn)) { modeIdx = (modeIdx + 1) % MODES.length; tone(587, 0.1, "triangle", 0.1); return; }
     if (inRect(x, y, themeKeyBtn) || inRect(x, y, themeBtn)) { themeIdx = (themeIdx + 1) % THEMES.length; tone(587, 0.1, "triangle", 0.1); return; }
     if (inRect(x, y, startBtn) && Date.now() >= startGuardUntil) startGame();
+  } else if (state === "playing" && rescuePrompt) {
+    if (inRect(x, y, rescueRect)) confirmRescue();
   } else if (state === "over") {
-    if (inRect(x, y, overBtn) && freeReplayAvailable) { randomDraw(); startGame(true); }
-    else if (inRect(x, y, overBtn)) returnToStart();
+    if (inRect(x, y, overBtn)) returnToStart();
   }
 });
 
@@ -1058,11 +1264,16 @@ window.addEventListener("keydown", e => {
     return;
   }
   if (state === "over") {
-    if (k === "Enter" && freeReplayAvailable) { randomDraw(); startGame(true); }
-    else if (k === "Enter" || k === "Escape") returnToStart();
+    if (k === "Enter" || k === "Escape") returnToStart();
     return;
   }
-  if (k === "p" || k === "P" || k === "Escape") {
+  if (rescuePrompt) {
+    if (k === "Enter" || k === " ") confirmRescue();
+    else if (k === "Escape") gameOver("主動結束！");
+    return;
+  }
+  if (k === "Escape") { gameOver("主動結束！"); return; }
+  if (k === "p" || k === "P") {
     state = state === "paused" ? "playing" : "paused";
     return;
   }
@@ -1138,15 +1349,7 @@ document.addEventListener("visibilitychange", () => {
   var _gameOver=gameOver;
   gameOver=function(){
     _gameOver.apply(null,arguments);
-    var best=Math.max.apply(null,sessionScores.concat([score]));
-    if(typeof freeReplayAvailable!=='undefined' && freeReplayAvailable){
-      var iv=setInterval(function(){
-        if(state==='playing'){ clearInterval(iv); }
-        else if(state==='menu'||state==='start'){ clearInterval(iv); finish(best+' 分'); }
-      },400);
-    } else {
-      finish(best+' 分');
-    }
+    finish(score+' 分');
   };
 
 })();
