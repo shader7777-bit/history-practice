@@ -51,12 +51,13 @@ if(CHAR_IDS.includes(charColor))charColor=CHAR_COLORS[CHAR_IDS.indexOf(charColor
 if(!CHAR_COLORS.includes(charColor))charColor=CHAR_COLORS[0];
 
 /* ---------- 主題 / 對手 ---------- */
+/* 背景刻意調淡＋霧感：賽道、對手、排名才是主角，山樹退到後面不搶眼 */
 const THEMES=[
- {name:"草原賽道",sky1:"#6ec6ff",sky2:"#cdefff",hill:"#5dbb63",hill2:"#3f9e4d",ground1:"#57b84e",ground2:"#4cab45",road1:"#5a5f6e",road2:"#535866",rumble1:"#ffffff",rumble2:"#e33f3f",line:"#ffffff",deco:"tree",sun:"#fff3a0"},
- {name:"沙漠賽道",sky1:"#ffb35c",sky2:"#ffe3ae",hill:"#e0a458",hill2:"#c98a3e",ground1:"#eac078",ground2:"#e2b468",road1:"#6b6259",road2:"#625a52",rumble1:"#ffffff",rumble2:"#d97706",line:"#ffe9b0",deco:"cactus",sun:"#fff0b3"},
- {name:"雪地賽道",sky1:"#9fd4ff",sky2:"#eaf7ff",hill:"#d9eefc",hill2:"#b7dcf5",ground1:"#eef7ff",ground2:"#e0f0fc",road1:"#7b8794",road2:"#71808e",rumble1:"#ffffff",rumble2:"#3b82f6",line:"#ffffff",deco:"pine",sun:"#ffffff"},
- {name:"夜晚城市",sky1:"#141b3d",sky2:"#3b2a63",hill:"#232a52",hill2:"#1a2145",ground1:"#252c52",ground2:"#20274a",road1:"#3c4157",road2:"#363b4f",rumble1:"#ffd23f",rumble2:"#26315e",line:"#ffe98a",deco:"lamp",sun:"#f5f3ce"},
- {name:"海邊賽道",sky1:"#57c8ff",sky2:"#d8f6ff",hill:"#2fb3a6",hill2:"#1f978c",ground1:"#f2dd9a",ground2:"#ecd28a",road1:"#5d6470",road2:"#565d68",rumble1:"#ffffff",rumble2:"#0ea5b7",line:"#ffffff",deco:"palm",sun:"#fff3a0"}
+ {name:"草原賽道",sky1:"#8fc7e8",sky2:"#d9eef7",hill:"#8fbf96",hill2:"#7cab84",ground1:"#7fb573",ground2:"#76aa6c",road1:"#565b68",road2:"#4f5461",rumble1:"#ffffff",rumble2:"#d94f4f",line:"#ffffff",deco:"tree",sun:"#fff3a0",fog:"rgba(217,238,247,.55)"},
+ {name:"沙漠賽道",sky1:"#e8b98a",sky2:"#f7e3c2",hill:"#d9b183",hill2:"#c9a273",ground1:"#dec49a",ground2:"#d6ba8e",road1:"#655c52",road2:"#5c544b",rumble1:"#ffffff",rumble2:"#c97a2e",line:"#ffe9b0",deco:"cactus",sun:"#fff0b3",fog:"rgba(247,227,194,.55)"},
+ {name:"雪地賽道",sky1:"#b3d7ef",sky2:"#eef7fc",hill:"#d7e9f4",hill2:"#c2dcee",ground1:"#e8f2f8",ground2:"#ddebf4",road1:"#707c89",road2:"#677482",rumble1:"#ffffff",rumble2:"#5b8fd6",line:"#ffffff",deco:"pine",sun:"#ffffff",fog:"rgba(238,247,252,.6)"},
+ {name:"夜晚城市",sky1:"#1a2145",sky2:"#332a52",hill:"#262e52",hill2:"#202747",ground1:"#272e4f",ground2:"#232a49",road1:"#3c4157",road2:"#363b4f",rumble1:"#e8c84a",rumble2:"#26315e",line:"#ffe98a",deco:"lamp",sun:"#e8e4c8",fog:"rgba(38,44,80,.5)"},
+ {name:"海邊賽道",sky1:"#7cc4e8",sky2:"#e0f2f7",hill:"#6fb8ad",hill2:"#5da89d",ground1:"#e8d9a8",ground2:"#e0cf9c",road1:"#59606b",road2:"#525862",rumble1:"#ffffff",rumble2:"#2a9db0",line:"#ffffff",deco:"palm",sun:"#fff3a0",fog:"rgba(224,242,247,.55)"}
 ];
 const HEROES=[
  {kind:"capybara",label:"卡皮巴拉",icon:"🦫",fur:"#b08954",furD:"#7d5a33",face:"#d9b98a",ear:"smallround"},
@@ -91,15 +92,20 @@ const ANIMALS=[
  {kind:"raccoon",label:"浣熊",icon:"🦝",fur:"#9aa3ad",furD:"#4a5058",face:"#eef1f4",ear:"pointy",names:["洗洗","面罩俠","阿浣"]},
  {kind:"platypus",label:"鴨嘴獸",icon:"🦆",fur:"#8a6242",furD:"#5e4028",face:"#c9a06a",ear:"none",names:["鴨鴨","阿嘴","怪怪"]}
 ];
-const PERSONALITIES=[
- {key:"疾風型",top:1.03,accel:1.05,aggro:.25,skill:.9},
- {key:"攻擊型",top:.99,accel:1.0,aggro:.95,skill:.8},
- {key:"防守型",top:.97,accel:.95,aggro:.15,skill:.95},
- {key:"全能型",top:1.0,accel:1.0,aggro:.55,skill:.88},
- {key:"新手型",top:.93,accel:.9,aggro:.3,skill:.6},
- {key:"搗蛋型",top:.98,accel:1.08,aggro:.8,skill:.7}
+/* 對手分層：每場固定 2–3 台強敵（快、穩、會用道具）＋其餘普通，
+   孩子要甩尾集氮氣＋用道具才贏得了強敵，偶爾會輸，但追得上 */
+const STRONG_PERSONALITIES=[
+ {key:"疾風型",top:1.065,accel:1.15,aggro:.45,skill:.97},
+ {key:"全能型",top:1.055,accel:1.11,aggro:.7,skill:.96},
+ {key:"攻擊型",top:1.05,accel:1.09,aggro:.95,skill:.93}
 ];
-const DIFFS=[{name:"輕鬆級",ai:.94},{name:"挑戰級",ai:.985},{name:"魔王級",ai:1.02}];
+const NORMAL_PERSONALITIES=[
+ {key:"防守型",top:.985,accel:.96,aggro:.2,skill:.82},
+ {key:"搗蛋型",top:.99,accel:1.02,aggro:.75,skill:.68},
+ {key:"新手型",top:.95,accel:.9,aggro:.3,skill:.58},
+ {key:"穩健型",top:.975,accel:.94,aggro:.35,skill:.78}
+];
+const DIFFS=[{name:"輕鬆級",ai:.965},{name:"挑戰級",ai:.99},{name:"魔王級",ai:1.01}];
 
 /* ---------- 賽道常數 ----------
    每圈 420 段 × 10m = 4200m；極速 52m/s（顯示約 187km/h），
@@ -125,7 +131,7 @@ function buildTrack(){
   segments=[];
   let y=0;
   const addSeg=(curve,dy)=>{const n=segments.length;
-    segments.push({i:n,curve:curve,y1:y,y2:y+dy,sprites:[],box:null,banana:false});
+    segments.push({i:n,curve:curve,y1:y,y2:y+dy,sprites:[],box:null,banana:false,obstacle:null});
     y+=dy;};
   const addRoad=(enter,hold,leave,curve,dy)=>{
     const total=enter+hold+leave;
@@ -137,7 +143,7 @@ function buildTrack(){
   const limit=SEG_PER_LAP-26; // 預留終點前直線，確保不超段、不截斷彎道
   while(segments.length<limit){
     const curve=pick([-5.2,-4,-2.6,-1.4,1.4,2.6,4,5.2])*rand(.8,1.15);
-    const dy=rand(-14,14);
+    const dy=rand(-18,18); // 高低起伏略加強
     let enter=randi(8,16),hold=randi(10,26),leave=randi(8,16);
     if(segments.length+enter+hold+leave>limit){
       hold=limit-segments.length-enter-leave;
@@ -151,13 +157,15 @@ function buildTrack(){
   for(let n=0;n<closing;n++)addSeg(0,closingDy); // 高度線性回到起點，無落差
   for(let n=0;n<SEG_PER_LAP;n++){
     const s=segments[n];
-    if(n%2===0)s.sprites.push({side:-1,off:rand(1.5,4.5),kind:theme.deco,sc:rand(.8,1.5)});
-    if(n%2===1)s.sprites.push({side:1,off:rand(1.5,4.5),kind:theme.deco,sc:rand(.8,1.5)});
-    if(n%17===0)s.sprites.push({side:pick([-1,1]),off:rand(6,11),kind:"sign",sc:1});
+    /* 路邊景物：數量減半以上、個頭變小、離賽道遠一點，刷動不搶眼 */
+    if(n%5===0)s.sprites.push({side:-1,off:rand(2.6,5.6),kind:theme.deco,sc:rand(.42,.72)});
+    if(n%5===3)s.sprites.push({side:1,off:rand(2.6,5.6),kind:theme.deco,sc:rand(.42,.72)});
+    if(n%34===0)s.sprites.push({side:pick([-1,1]),off:rand(6,10),kind:"sign",sc:.72});
   }
   for(let n=34;n<SEG_PER_LAP;n+=34){
     segments[n].box={x:pick([-3.4,0,3.4]),takenLap:-1};
   }
+  placeObstacles();
   const sharp=segments.filter(x=>Math.abs(x.curve)>4).length;
   const turns=segments.filter((x,i,a)=>i>0&&Math.sign(x.curve)!==Math.sign(a[i-1].curve)&&Math.abs(x.curve)>1).length;
   const hills=segments.reduce((m,x)=>Math.max(m,Math.abs(x.y1)),0);
@@ -165,23 +173,59 @@ function buildTrack(){
 }
 function segAt(pos){const n=Math.floor(pos/SEG_LEN)%SEG_PER_LAP;return segments[(n+SEG_PER_LAP)%SEG_PER_LAP];}
 
+/* ---------- 路上障礙：量不多、正常交錯，每場位置與組合隨機 ----------
+   跳板/加速板是獎勵，窟窿/減速板/移動障礙要繞；都不堵死整條路，
+   前方有警示牌，遠遠看得清楚。AI 也受影響，強敵閃得較好。 */
+const OBSTACLE_BAG=["jump","boost","pothole","jump","mover","boost","mud",
+                    "pothole","jump","boost","mover","pothole","mud","mover"];
+function placeObstacles(){
+  const kinds=shuffle(OBSTACLE_BAG);
+  let pos=randi(44,54);
+  for(const kind of kinds){
+    if(pos>SEG_PER_LAP-24)break;
+    let idx=pos;
+    for(let k=0;k<8&&(segments[idx].box||segments[idx].obstacle);k++)idx+=3; // 不與道具箱重疊
+    if(idx>SEG_PER_LAP-20)break;
+    const seg=segments[idx], curve=seg.curve;
+    let x=0,halfW=2.2;
+    if(kind==="jump"){x=pick([-2.4,0,2.4]);halfW=2.7;}
+    else if(kind==="boost"){x=(curve>=0?3.7:-3.7);halfW=2.3;} // 彎道外側：敢走外線有獎勵
+    else if(kind==="pothole"){x=pick([-3.3,3.3]);halfW=1.9;}   // 只占一側，留路可繞
+    else if(kind==="mud"){x=pick([-3.1,3.1]);halfW=3.0;}       // 減速板：捷徑代價
+    else if(kind==="mover"){x=0;halfW=1.7;}                    // 左右移動路障
+    seg.obstacle={kind:kind,x:x,halfW:halfW,phase:rand(0,TAU),amp:2.7};
+    const warn=segments[Math.max(0,idx-4)];                      // 前方警示牌預警
+    warn.sprites.push({side:x>=0?1:-1,off:2.2,kind:"warn",sc:.8});
+    pos=idx+randi(24,34);                                        // 間隔 240–340m，不密集
+  }
+}
+function obstacleX(obs){ // 移動障礙隨比賽時間左右移動，其餘固定
+  return obs.kind==="mover"?obs.x+Math.sin(raceTime*1.15+obs.phase)*obs.amp:obs.x;
+}
+function hash01(a,b){const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v);}
+
 function setupRace(){
   theme=pick(THEMES); diff=pick(DIFFS);
   buildTrack();
   const animals=shuffle(ANIMALS.filter(a=>a.kind!==heroKind)).slice(0,5);
   const colors=shuffle(CHAR_COLORS.filter(c=>c!==charColor));
+  const strongCount=randi(2,3); // 每場固定 2–3 台強敵
+  const strongIdx=new Set(shuffle([0,1,2,3,4]).slice(0,strongCount));
   racers=animals.map((animal,i)=>{
-    const per=pick(PERSONALITIES);
+    const strong=strongIdx.has(i);
+    const per=pick(strong?STRONG_PERSONALITIES:NORMAL_PERSONALITIES);
     const petName=pick(animal.names);
     return {name:animal.label+petName,petName:petName,animal:animal,color:colors[i%colors.length],per:per,isPlayer:false,
+      strong:strong,
       dist:[26,13,-13,-26,-39][i], x:[-2.7,2.7,-2.7,2.7,0][i], speed:0,
       prevRank:i+1,rankDelta:0,rankFlashUntil:0,boardY:0,
-      top:MAX_SPEED*diff.ai*per.top*rand(.985,1.015),
-      item:null,itemTimer:rand(6,16),spin:0,finishedAt:0,wob:rand(0,TAU),boost:0};
+      top:MAX_SPEED*diff.ai*per.top*rand(.99,1.01),
+      item:null,itemTimer:rand(6,16),spin:0,finishedAt:0,wob:rand(0,TAU),boost:0,
+      jumpT:0,slipT:0,slowT:0,obsCd:0};
   });
   player={name:"你",animal:heroAnimal(),color:charColor,isPlayer:true,dist:0,x:0,speed:0,top:MAX_SPEED,
     item:null,spin:0,finishedAt:0,drift:0,driftCharge:0,boost:0,steerVis:0,
-    prevRank:3,rankDelta:0,rankFlashUntil:0,boardY:0};
+    prevRank:3,rankDelta:0,rankFlashUntil:0,boardY:0,jumpT:0,slipT:0,slowT:0,obsCd:0};
   racers.push(player);
   standings().forEach((r,i)=>{r.prevRank=i+1;r.boardY=i;r.rankDelta=0;r.rankFlashUntil=0;});
   lastPlayerRank=rankOf(player);rankMsgCooldown=0;
@@ -316,6 +360,39 @@ function useItem(r){
   }
   return true;
 }
+/* 跨過障礙所在路段時觸發；跳躍中不受地面障礙影響 */
+function triggerObstacle(r,seg){
+  const obs=seg.obstacle;
+  if(!obs||r.finishedAt||r.obsCd>0)return;
+  if(Math.abs(r.x-obstacleX(obs))>obs.halfW)return;
+  if(r.jumpT>0&&obs.kind!=="jump")return;
+  r.obsCd=.9;
+  if(obs.kind==="jump"){
+    if(r.speed>16){r.jumpT=.85;
+      if(r.isPlayer){sfx.boost();floater("跳板！飛起來了","#7CFC98");}}
+  }else if(obs.kind==="boost"){
+    r.boost=Math.max(r.boost||0,1.15);
+    if(r.isPlayer){sfx.boost();floater("加速板！","#6ee7ff");}
+  }else if(obs.kind==="pothole"){
+    r.speed*=.52;r.slipT=.85;
+    if(r.isPlayer){shake=Math.max(shake,.8);sfx.hit();floater("壓到窟窿，打滑了！","#ffb0a0");}
+  }else if(obs.kind==="mud"){
+    r.slowT=1.25;
+    if(r.isPlayer){shake=Math.max(shake,.4);floater("泥沙地，速度變慢","#e8c98a");}
+  }else if(obs.kind==="mover"){
+    r.speed*=.45;r.slipT=.6;
+    r.x=clamp(r.x+(r.x<obstacleX(obs)?-1.6:1.6),-ROAD_HALF-1,ROAD_HALF+1);
+    if(r.isPlayer){shake=1;sfx.hit();floater("撞到移動路障！","#ff5d5d");}
+  }
+}
+function tickObstacleTimers(r,dt){
+  r.obsCd=Math.max(0,(r.obsCd||0)-dt);
+  r.slipT=Math.max(0,(r.slipT||0)-dt);
+  r.slowT=Math.max(0,(r.slowT||0)-dt);
+  if(r.jumpT>0){r.jumpT-=dt;
+    if(r.jumpT<=0){r.jumpT=0;r.boost=Math.max(r.boost||0,.65); // 落地短暫加速
+      if(r.isPlayer)floater("落地加速！","#7CFC98");}}
+}
 function floater(txt,color){floaters.push({txt:txt,color:color,t:0});
   if(floaters.length>4)floaters.splice(0,floaters.length-4);}
 
@@ -372,9 +449,12 @@ function update(dt){
   const left=keys.ArrowLeft||keys.KeyA, right=keys.ArrowRight||keys.KeyD;
   const steer=(right?1:0)-(left?1:0);
   p.steerVis=lerp(p.steerVis,steer,dt*10);
+  tickObstacleTimers(p,dt);
   const boosting=(p.boost||0)>0;
   if(boosting)p.boost-=dt;
-  const topSpeed=p.top*(boosting?1.32:1);
+  let topSpeed=p.top*(boosting?1.32:1);
+  if(p.slowT>0)topSpeed=Math.min(topSpeed,25); // 泥沙減速板
+  if(p.slipT>0)topSpeed=Math.min(topSpeed,30); // 窟窿打滑
   if(p.spin>0){p.spin-=dt;p.speed=Math.max(0,p.speed-30*dt);}
   else if(up){ // 氮氣結束後速度漸降，不瞬間砍到極速
     if(p.speed<topSpeed)p.speed=Math.min(topSpeed,p.speed+ACCEL*(boosting?1.7:1)*dt);
@@ -398,12 +478,14 @@ function update(dt){
     }else p.driftCharge=Math.max(0,p.driftCharge-dt*2.2);
     p.drift=0;
   }
-  const lat=(steer*(p.drift?13.5:9.5))*(0.35+0.65*(p.speed/MAX_SPEED));
+  const lat=(steer*(p.drift?13.5:9.5))*(0.35+0.65*(p.speed/MAX_SPEED))*(p.slipT>0?.45:1);
   p.x+=lat*dt;
   p.x-=seg.curve*0.0038*p.speed*dt*(p.drift?0.55:1);
   p.x=clamp(p.x,-ROAD_HALF-4.5,ROAD_HALF+4.5);
   const prevLap=lapOf(p),prevDist=p.dist;
   p.dist+=p.speed*dt;
+  if(Math.floor(p.dist/SEG_LEN)!==Math.floor(prevDist/SEG_LEN))
+    triggerObstacle(p,segAt(p.dist));
   if(!p.finishedAt&&prevDist<LAPS*LAP_LEN&&p.dist>=LAPS*LAP_LEN){
     const frac=(LAPS*LAP_LEN-prevDist)/Math.max(1e-6,p.dist-prevDist);
     p.finishedAt=raceTime-dt+frac*dt; // 內插實際跨線時刻
@@ -425,11 +507,18 @@ function update(dt){
   for(const r of racers){
     if(r.isPlayer)continue;
     const s=segAt(r.dist);
+    tickObstacleTimers(r,dt);
     if(r.spin>0){r.spin-=dt;r.speed=Math.max(0,r.speed-28*dt);}
     else{
-      const curveSlow=1-Math.min(.34,Math.abs(s.curve)*.052*(1.15-r.per.skill*.35));
-      const rubber=clamp(1+(p.dist-r.dist)*.00012,.93,1.07);
-      const target=r.top*curveSlow*rubber*((r.boost||0)>0?1.3:1);
+      const curveSlow=1-Math.min(.34,Math.abs(s.curve)*.052*(r.strong?.62:(1.15-r.per.skill*.35))); // 強敵過彎幾乎不減速
+      /* 溫和追趕：強敵咬得緊（領先太多微加速、落後太多微放慢），普通對手較鬆 */
+      const gap=p.dist-r.dist;
+      const rubber=r.strong?clamp(1+gap*.00025,.955,1.055)
+                           :clamp(1+gap*.0001,.94,1.04);
+      const lapBoost=1+(lapOf(r)-1)*(r.strong?.009:.004); // 難度隨圈數微升
+      let target=r.top*curveSlow*rubber*lapBoost*((r.boost||0)>0?1.3:1);
+      if(r.slowT>0)target=Math.min(target,25);
+      if(r.slipT>0)target=Math.min(target,30);
       r.speed+=clamp(target-r.speed,-26*dt,ACCEL*r.per.accel*dt);
     }
     if((r.boost||0)>0)r.boost-=dt;
@@ -440,6 +529,21 @@ function update(dt){
       if(dz>0&&dz<16&&Math.abs(o.x-r.x)<2.4){
         targetX=clamp(o.x+(r.x<o.x?-3.2:3.2),-4.6,4.6);break;}
     }
+    /* 障礙避讓：強敵反應遠、閃得好；普通對手反應慢、常中招。
+       跳板/加速板強敵會主動去吃，普通對手隨緣 */
+    for(let ahead=14;ahead<=44;ahead+=10){
+      const os=segAt(r.dist+ahead);
+      if(!os.obstacle)continue;
+      const ox=obstacleX(os.obstacle),kind=os.obstacle.kind;
+      const lapKey=Math.floor(Math.max(0,r.dist)/LAP_LEN)*1000+os.i;
+      const willDodge=hash01(r.wob*10,lapKey)<(r.strong?.92:.45);
+      if(kind==="jump"||kind==="boost"){
+        if(r.strong||willDodge)targetX=clamp(ox,-4.6,4.6);
+      }else if(willDodge&&Math.abs(r.x-ox)<os.obstacle.halfW+1.6){
+        targetX=clamp(ox+(r.x<ox?-1:1)*(os.obstacle.halfW+2.1),-4.6,4.6);
+      }
+      break;
+    }
     const aheadSeg=segAt(r.dist+14);
     const bananaSeg=aheadSeg.banana?aheadSeg:(s.banana?s:null);
     if(bananaSeg&&Math.abs(r.x-bananaSeg.bananaX)<2.4)
@@ -447,6 +551,8 @@ function update(dt){
     r.x+=clamp(targetX-r.x,-6*dt,6*dt);
     const rPrevDist=r.dist;
     r.dist+=r.speed*dt;
+    if(!r.finishedAt&&Math.floor(r.dist/SEG_LEN)!==Math.floor(rPrevDist/SEG_LEN))
+      triggerObstacle(r,segAt(r.dist));
     if(!r.finishedAt&&rPrevDist<LAPS*LAP_LEN&&r.dist>=LAPS*LAP_LEN){
       const frac=(LAPS*LAP_LEN-rPrevDist)/Math.max(1e-6,r.dist-rPrevDist);
       r.finishedAt=raceTime-dt+frac*dt;
@@ -713,10 +819,16 @@ function drawDeco(kind,x,y,s){
       ctx.quadraticCurveTo(26+Math.cos(a)*44,-84+Math.sin(a)*30-16,26+Math.cos(a)*66,-84+Math.sin(a)*44+16);ctx.stroke();}
   }else if(kind==="lamp"){
     ctx.fillStyle="#39415e";ctx.fillRect(-3,-96,6,96);
-    const g=ctx.createRadialGradient(0,-100,2,0,-100,42);
-    g.addColorStop(0,"rgba(255,240,170,.95)");g.addColorStop(1,"rgba(255,240,170,0)");
+    const g=ctx.createRadialGradient(0,-100,2,0,-100,26); // 路燈光暈縮小調暗
+    g.addColorStop(0,"rgba(255,240,170,.55)");g.addColorStop(1,"rgba(255,240,170,0)");
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,-100,42,0,TAU);ctx.fill();
     ctx.fillStyle="#ffe98a";ctx.beginPath();ctx.arc(0,-100,7,0,TAU);ctx.fill();
+  }else if(kind==="warn"){ // 障礙警示牌：橘色驚嘆號，遠遠看得到
+    ctx.fillStyle="#39415e";ctx.fillRect(-3,-52,6,52);
+    ctx.fillStyle="#ff8a2a";rr(-21,-88,42,38,7);ctx.fill();
+    ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.stroke();
+    ctx.fillStyle="#fff";ctx.font="900 27px sans-serif";ctx.textAlign="center";
+    ctx.fillText("!",0,-58);
   }else if(kind==="sign"){
     ctx.fillStyle="#39415e";ctx.fillRect(-3,-58,6,58);
     ctx.fillStyle="#ffd23f";rr(-26,-96,52,40,7);ctx.fill();
@@ -732,15 +844,15 @@ function drawThemeBackdrop(now,horizon,off){
     for(let i=0;i<70;i++){const x=(i*149+((off*.3)%149)+W)%W,y=(i*67)%(horizon-70)+8;
       ctx.globalAlpha=.35+((i*37)%60)/100;ctx.fillRect(x,y,2.4,2.4);}
     ctx.globalAlpha=1;
-    for(let i=0;i<14;i++){const bw=54+((i*53)%46),bh=70+((i*89)%120);
+    for(let i=0;i<14;i++){const bw=54+((i*53)%46),bh=42+((i*89)%64); // 大樓壓低
       const x=((i*97-off*.55)%(W+160)+(W+160))%(W+160)-80;
       ctx.fillStyle=i%2?"#1b2247":"#232b57";ctx.fillRect(x,horizon-bh,bw,bh);
-      ctx.fillStyle="#ffe98a";
+      ctx.fillStyle="rgba(255,233,138,.55)"; // 窗光調暗
       for(let wy=0;wy<bh-18;wy+=17)for(let wx=7;wx<bw-9;wx+=15)
         if(((i+1)*(wx+3)*(wy+5))%7<3)ctx.fillRect(x+wx,horizon-bh+10+wy,6,8);}
   }else if(kind==="palm"){ // 海邊：海面＋浪花
     const g=ctx.createLinearGradient(0,horizon-64,0,horizon+8);
-    g.addColorStop(0,"#1fb6d9");g.addColorStop(1,"#7fe3f2");
+    g.addColorStop(0,"#5fb8cc");g.addColorStop(1,"#a8dde8"); // 海面調淡
     ctx.fillStyle=g;ctx.fillRect(0,horizon-58,W,64);
     ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=3;
     for(let i=0;i<9;i++){const y=horizon-46+i*7;ctx.beginPath();
@@ -748,9 +860,9 @@ function drawThemeBackdrop(now,horizon,off){
   }else if(kind==="pine"){ // 雪地：雪山＋飄雪
     ctx.fillStyle="#ffffff";
     for(let i=0;i<6;i++){const x=((i*211-off*.7)%(W+260)+(W+260))%(W+260)-130;
-      ctx.beginPath();ctx.moveTo(x,horizon);ctx.lineTo(x+86,horizon-118);ctx.lineTo(x+172,horizon);ctx.fill();
-      ctx.fillStyle="#cfe9fb";ctx.beginPath();ctx.moveTo(x+86,horizon-118);
-      ctx.lineTo(x+118,horizon-76);ctx.lineTo(x+86,horizon-88);ctx.lineTo(x+56,horizon-74);ctx.fill();
+      ctx.beginPath();ctx.moveTo(x,horizon);ctx.lineTo(x+86,horizon-64); // 雪山壓低ctx.lineTo(x+172,horizon);ctx.fill();
+      ctx.fillStyle="#cfe9fb";ctx.beginPath();ctx.moveTo(x+86,horizon-64);
+      ctx.lineTo(x+112,horizon-40);ctx.lineTo(x+86,horizon-48);ctx.lineTo(x+62,horizon-38);ctx.fill();
       ctx.fillStyle="#ffffff";}
     ctx.fillStyle="rgba(255,255,255,.92)";
     for(let i=0;i<80;i++){const x=(i*83+now/26*(1+i%3))%W,y=(i*61+now/15*(1+i%4))%H;
@@ -758,12 +870,57 @@ function drawThemeBackdrop(now,horizon,off){
   }else if(kind==="cactus"){ // 沙漠：大太陽＋沙丘
     ctx.fillStyle="rgba(255,214,120,.5)";ctx.beginPath();ctx.arc(W*.82,horizon-118,58,0,TAU);ctx.fill();
     ctx.fillStyle="#e8b96e";ctx.beginPath();ctx.moveTo(0,horizon+4);
-    for(let x=0;x<=W;x+=36)ctx.lineTo(x,horizon-16-Math.abs(Math.sin((x+off)*.006))*44);
+    for(let x=0;x<=W;x+=36)ctx.lineTo(x,horizon-8-Math.abs(Math.sin((x+off)*.006))*22); // 沙丘壓低
     ctx.lineTo(W,horizon+4);ctx.fill();
   }else{ // 草原：雲朵
     ctx.fillStyle="rgba(255,255,255,.92)";
     for(let i=0;i<6;i++){const x=((i*233-off*.45-now/90)%(W+240)+(W+240))%(W+240)-120,y=42+(i%3)*34;
       ctx.beginPath();ctx.arc(x,y,26,0,TAU);ctx.arc(x+30,y+4,20,0,TAU);ctx.arc(x-30,y+5,18,0,TAU);ctx.fill();}
+  }
+}
+function drawObstacle(seg,now){
+  const obs=seg.obstacle;if(!obs)return;
+  const sc=seg._sc,ox=obstacleX(obs);
+  const cx=seg._sx+sc*ox*W/2, cy=seg._sy;
+  const hw=sc*obs.halfW*W/2;                       // 近端半寬（像素）
+  const farY=seg._sy2!==undefined?seg._sy2:cy-4;
+  const farCx=(seg._sx2!==undefined?seg._sx2:seg._sx)+sc*.82*ox*W/2;
+  const farHw=hw*.82;
+  if(hw<2)return;
+  if(obs.kind==="boost"){                          // 加速板：藍色板＋白色箭頭
+    poly(cx-hw,cy,cx+hw,cy,farCx+farHw,farY,farCx-farHw,farY,"#1e9be0");
+    ctx.strokeStyle="#bff0ff";ctx.lineWidth=Math.max(1.5,hw*.07);
+    for(let i=0;i<2;i++){const t=i*.45,yy=cy+(farY-cy)*t,xx=cx+(farCx-cx)*t,ww=hw*(1-t*.3)*.55;
+      ctx.beginPath();ctx.moveTo(xx-ww,yy);ctx.lineTo(xx,yy-hw*.34);ctx.lineTo(xx+ww,yy);ctx.stroke();}
+  }else if(obs.kind==="jump"){                     // 跳板：橘色斜坡＋箭頭
+    const rh=Math.max(3,hw*.85);
+    poly(cx-hw,cy,cx+hw,cy,farCx+farHw,farY-rh,farCx-farHw,farY-rh,"#ff8a2a");
+    poly(cx-hw,cy,farCx-farHw,farY-rh,farCx-farHw,farY,cx-hw,cy,"#c75b14");
+    ctx.strokeStyle="#fff";ctx.lineWidth=Math.max(1.5,hw*.08);
+    ctx.beginPath();ctx.moveTo(cx-hw*.5,cy-hw*.12);ctx.lineTo(cx,cy-hw*.55);
+    ctx.lineTo(cx+hw*.5,cy-hw*.12);ctx.stroke();
+  }else if(obs.kind==="pothole"){                  // 窟窿/水坑：深色橢圓＋水光
+    ctx.fillStyle="#2c3542";ctx.beginPath();
+    ctx.ellipse(cx,cy,hw,Math.max(2,hw*.3),0,0,TAU);ctx.fill();
+    ctx.fillStyle="rgba(140,200,235,.75)";ctx.beginPath();
+    ctx.ellipse(cx-hw*.2,cy-hw*.06,hw*.55,Math.max(1.2,hw*.15),0,0,TAU);ctx.fill();
+  }else if(obs.kind==="mud"){                      // 減速板：泥沙地色塊
+    poly(cx-hw,cy,cx+hw,cy,farCx+farHw,farY,farCx-farHw,farY,"#9a7a4e");
+    ctx.fillStyle="rgba(90,64,36,.55)";
+    for(let i=0;i<4;i++){const px=cx-hw*.6+i*hw*.4,py=cy-hw*.08-(i%2)*hw*.1;
+      ctx.beginPath();ctx.ellipse(px,py,hw*.2,Math.max(1,hw*.07),0,0,TAU);ctx.fill();}
+  }else if(obs.kind==="mover"){                    // 移動路障：紅白條紋擋板＋警示燈
+    const bh=Math.max(4,hw*1.15);
+    ctx.fillStyle="rgba(0,0,0,.3)";ctx.beginPath();
+    ctx.ellipse(cx,cy,hw*1.05,Math.max(2,hw*.22),0,0,TAU);ctx.fill();
+    for(let i=0;i<4;i++){ctx.fillStyle=i%2?"#ffffff":"#e33f3f";
+      ctx.fillRect(cx-hw+i*hw*.5,cy-bh,hw*.5,bh*.62);}
+    ctx.fillStyle="#39415e";
+    ctx.fillRect(cx-hw*.92,cy-bh*.38,hw*.16,bh*.38);
+    ctx.fillRect(cx+hw*.76,cy-bh*.38,hw*.16,bh*.38);
+    const blink=Math.sin(now/160+obs.phase)>0;
+    ctx.fillStyle=blink?"#ffd23f":"#a8841a";
+    ctx.beginPath();ctx.arc(cx,cy-bh-hw*.14,Math.max(2,hw*.17),0,TAU);ctx.fill();
   }
 }
 function poly(x1,y1,x2,y2,x3,y3,x4,y4,color){
@@ -782,13 +939,18 @@ function render(now){
   ctx.fillStyle=theme.sun;ctx.beginPath();ctx.arc(W*.82,horizon-118,34,0,TAU);ctx.fill();
   const baseSeg=segAt(p.dist);
   const hillOff=-baseSeg.curve*14-(p.x*4);
+  /* 山丘壓低、起伏變緩，不再高聳搶眼 */
   ctx.fillStyle=theme.hill2;ctx.beginPath();ctx.moveTo(0,horizon);
-  for(let x=0;x<=W;x+=40)ctx.lineTo(x,horizon-38-Math.abs(Math.sin((x+hillOff)*.008))*66);
+  for(let x=0;x<=W;x+=40)ctx.lineTo(x,horizon-16-Math.abs(Math.sin((x+hillOff*.55)*.008))*30);
   ctx.lineTo(W,horizon);ctx.fill();
   ctx.fillStyle=theme.hill;ctx.beginPath();ctx.moveTo(0,horizon+6);
-  for(let x=0;x<=W;x+=40)ctx.lineTo(x,horizon-8-Math.abs(Math.cos((x+hillOff*1.6)*.011))*42);
+  for(let x=0;x<=W;x+=40)ctx.lineTo(x,horizon-4-Math.abs(Math.cos((x+hillOff*.85)*.011))*19);
   ctx.lineTo(W,horizon+6);ctx.fill();
-  drawThemeBackdrop(now,horizon,hillOff);
+  drawThemeBackdrop(now,horizon,hillOff*.6); // 背景刷動放慢
+  const fog=ctx.createLinearGradient(0,horizon-90,0,horizon+70);
+  fog.addColorStop(0,"rgba(255,255,255,0)");fog.addColorStop(.55,theme.fog);
+  fog.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=fog;ctx.fillRect(0,horizon-90,W,160);
 
   ctx.save();
   if(shake>0&&state!=="paused")ctx.translate(rand(-1,1)*7*shake,rand(-1,1)*5*shake);
@@ -812,7 +974,7 @@ function render(now){
     const sx1=W/2+sc1*((-camX)+x)*W/2, sy1=horizon-(sc1*(seg.y1-(playerY+CAM_H)))*H/2;
     const sx2=W/2+sc2*((-camX)+x+dx)*W/2, sy2=horizon-(sc2*(seg.y2-(playerY+CAM_H)))*H/2;
     const w1=sc1*ROAD_HALF*W/2, w2=sc2*ROAD_HALF*W/2;
-    seg._sx=sx1;seg._sy=sy1;seg._sc=sc1;seg._w=w1;seg._clip=maxY;
+    seg._sx=sx1;seg._sy=sy1;seg._sc=sc1;seg._w=w1;seg._clip=maxY;seg._sx2=sx2;seg._sy2=sy2;seg._w2=w2;
     drawn.push(seg);
     if(sy2<maxY&&sy1>sy2){
       const alt=Math.floor(seg.i/3)%2===0;
@@ -836,7 +998,7 @@ function render(now){
     const sc=seg._sc;
     for(const sp of seg.sprites){
       const sx=seg._sx+sc*(sp.side*(ROAD_HALF+sp.off))*W/2;
-      const s=sc*W/2*.052*sp.sc;
+      const s=sc*W/2*.036*sp.sc; // 路邊景物整體縮小
       if(s>.12&&seg._sy<H+160)drawDeco(sp.kind,sx,seg._sy,s);
     }
     const lapIdx=Math.floor(Math.max(0,p.dist)/LAP_LEN);
@@ -853,6 +1015,7 @@ function render(now){
       ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("?",0,bs*.03);
       ctx.restore();
     }
+    drawObstacle(seg,now);
     if(seg.banana){
       const sx=seg._sx+sc*seg.bananaX*W/2,s=sc*W/2;
       ctx.save();ctx.translate(sx,seg._sy);ctx.scale(s/90,s/90);
@@ -879,7 +1042,8 @@ function render(now){
       sy=H-78+t*64; s=lerp(1.22,.72,t);
     }
     if(sy>H+90||sx<-90||sx>W+90)continue;
-    drawKart(sx,sy,s,r.color,clamp(-seg.curve*.18,-1,1),r.spin>0?Math.sin(now/60)*.9:0,false,r.animal);
+    const jumpOff=r.jumpT>0?Math.sin((1-r.jumpT/.85)*Math.PI)*64*s:0;
+    drawKart(sx,sy-jumpOff,s,r.color,clamp(-seg.curve*.18,-1,1),r.spin>0?Math.sin(now/60)*.9:0,false,r.animal);
     // 名字＋即時名次標籤（永遠顯示，遠處也看得到是誰）
     const label=(order.indexOf(r)+1)+" "+(r.animal?r.animal.icon:"")+" "+r.name;
     const fs=clamp(19*s,11,19), tw=label.length*fs*.92+16;
@@ -890,16 +1054,17 @@ function render(now){
     text(label,sx+7,ly,fs,"#fff");
   }
   const bounce=(Math.abs(p.x)>ROAD_HALF&&p.speed>4)?Math.sin(now/38)*3.2:Math.sin(now/90)*(p.speed/MAX_SPEED)*1.4;
+  const pJumpOff=p.jumpT>0?Math.sin((1-p.jumpT/.85)*Math.PI)*86:0;
   const tilt=p.steerVis*.07+(p.drift?p.drift*.13:0);
-  ctx.save();ctx.translate(W/2+p.steerVis*16,H-96+bounce);ctx.rotate(tilt);ctx.translate(-W/2,-(H-96));
-  drawKart(W/2,H-96,1.28,p.color,p.steerVis,p.spin>0?Math.sin(now/55)*.95:0,true,p.animal);
+  ctx.save();ctx.translate(W/2+p.steerVis*16,H-96+bounce-pJumpOff);ctx.rotate(tilt);ctx.translate(-W/2,-(H-96));
+  drawKart(W/2,H-96-pJumpOff,1.28,p.color,p.steerVis,p.spin>0?Math.sin(now/55)*.95:0,true,p.animal);
   ctx.restore();
   ctx.restore();
 
   const spdF=p.speed/MAX_SPEED;
   if(state==="racing"&&spdF>.55){
-    ctx.strokeStyle="rgba(255,255,255,"+(0.10+spdF*.22)+")";ctx.lineWidth=3;
-    for(let i=0;i<Math.floor(spdF*16);i++){
+    ctx.strokeStyle="rgba(255,255,255,"+(0.05+spdF*.12)+")";ctx.lineWidth=2;
+    for(let i=0;i<Math.floor(spdF*8);i++){
       const side=Math.random()<.5?rand(0,W*.16):rand(W*.84,W);
       const y=rand(0,H),len=rand(40,130)*spdF;
       ctx.beginPath();ctx.moveTo(side,y);ctx.lineTo(side+(side<W/2?-14:14),y+len);ctx.stroke();
@@ -985,7 +1150,7 @@ function drawLeaderboard(now){
     text(r.animal.icon,x+48,ry+rowH/2,19,"#fff");
     ctx.fillStyle=r.color;ctx.beginPath();ctx.arc(x+66,ry+rowH/2,5.5,0,TAU);ctx.fill();
     ctx.strokeStyle="#fff";ctx.lineWidth=1.4;ctx.stroke();
-    text(r.isPlayer?"你":r.petName,x+78,ry+rowH/2,16,
+    text(r.isPlayer?"你":(r.strong?"⭐":"")+r.petName,x+78,ry+rowH/2,16,
          r.isPlayer?"#ffd23f":"#eef2ff","left");
     const gap=Math.round(r.dist-player.dist);
     const gapTxt=r.isPlayer?"":(gap>0?"+"+gap+"m":gap+"m");
@@ -1013,10 +1178,10 @@ function drawMenu(now){
     text(h.label,x,288,15,sel?"#ffd23f":"#cbd5ff");
   });
   const opps=racers.filter(r=>!r.isPlayer);
-  text("動物對手："+opps.slice(0,3).map(r=>r.animal.icon+r.name+"（"+r.per.key+"）").join("　"),W/2,308,18,"#e6ecff");
-  text(opps.slice(3).map(r=>r.animal.icon+r.name+"（"+r.per.key+"）").join("　"),W/2,334,18,"#e6ecff");
+  text("動物對手："+opps.slice(0,3).map(r=>r.animal.icon+r.name+"（"+(r.strong?"⭐強敵・":"")+r.per.key+"）").join("　"),W/2,308,18,"#e6ecff");
+  text(opps.slice(3).map(r=>r.animal.icon+r.name+"（"+(r.strong?"⭐強敵・":"")+r.per.key+"）").join("　"),W/2,334,18,"#e6ecff");
   text("↑ 加速　←→ 轉向　Shift＋轉向 甩尾集氮氣，放開噴射",W/2,358,20,"#fff");
-  text("Z 使用道具（加速菇／香蕉皮／追蹤彈）　撞 ? 箱拿道具",W/2,392,20,"#fff");
+  text("Z 使用道具　路上跳板/加速板有獎勵，窟窿/泥地/路障要繞開",W/2,392,20,"#fff");
   text("5 分鐘內跑完 "+LAPS+" 圈；時間到以當下排位結算名次",W/2,426,19,"#cbd5ff");
   if(best)text("最佳紀錄：第 "+best.rank+" 名"+(best.time?"・"+best.time+" 秒":"")+
     (best.theme?"（"+best.theme+"）":""),W/2,458,18,"#ffd23f");
