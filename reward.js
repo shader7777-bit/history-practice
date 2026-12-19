@@ -325,7 +325,7 @@
     'bio52.tw.30.v1': 1, 'bio52.recall.12.v1': 1,
     'bio53.tw.30.v1': 1, 'bio53.recall.12.v1': 1,
     'reward-v1': 1,
-    'bubbleHigh': 1, 'tetrisHigh': 1, 'kartBest': 1,
+    'bubbleHigh': 1, 'tetrisHigh': 1, 'kartBest': 1, 'kartBestByTrack': 1,
     'kartHeroAnimal': 1, 'gameCharColor': 1,
     'raceCoins': 1, 'raceOwned': 1, 'raceSel': 1
   };
