@@ -324,6 +324,7 @@
     'bio51.tw.30.v1': 1, 'bio51.recall.12.v1': 1,
     'bio52.tw.30.v1': 1, 'bio52.recall.12.v1': 1,
     'bio53.tw.30.v1': 1, 'bio53.recall.12.v1': 1,
+    'bio61.tw.18.v1': 1, 'bio61.recall.18.v1': 1,
     'reward-v1': 1,
     'bubbleHigh': 1, 'tetrisHigh': 1, 'kartBest': 1, 'kartBestByTrack': 1,
     'kartHeroAnimal': 1, 'gameCharColor': 1,
@@ -333,7 +334,7 @@
     /^hist-recall-v1-\d+$/,
     /^civics7-unit\d+-quick-quiz-v1$/,
     /^geo7\.tw\.[A-Za-z0-9_.-]+\.v1$/,
-    /^bio\d+\.(?:tw\.30|recall\.12)\.v1$/
+    /^bio\d+\.(?:tw|recall)\.\d+\.v1$/
   ];
   var BACKUP_PLAIN_KEYS = {
     'bubbleHigh': 1, 'tetrisHigh': 1, 'kartHeroAnimal': 1,
