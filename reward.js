@@ -288,7 +288,7 @@
         '<a href="index.html" style="background:#ffd23f;color:#1a1a2e;font-weight:800;padding:14px 34px;border-radius:999px;text-decoration:none;font-size:18px">回練習首頁</a>';
     } else {
       overlay.innerHTML = '<div style="font-size:24px;font-weight:800">🎮 ' + g.name + '</div>' +
-        '<div>開始遊戲扣 ' + g.price + ' 金幣（餘額 ' + check.balance + '）<br>每局最長 5 分鐘</div>' +
+        '<div>開始遊戲扣 ' + g.price + ' 金幣（餘額 ' + check.balance + '）<br>每局最長 7 分鐘</div>' +
         '<button id="reward-start" style="background:#ffd23f;color:#1a1a2e;font-weight:800;padding:14px 38px;border:none;border-radius:999px;cursor:pointer;font-size:19px">開始遊戲（扣 ' + g.price + ' 金幣）</button>' +
         '<a href="index.html" style="color:#c7d2fe">先不玩，回首頁</a>';
     }

@@ -24,7 +24,7 @@
   <button id="rerollBtn" class="ghost">換一條賽道（R）</button>
   <button id="muteBtn" class="ghost">音效：開（M）</button>
 </div>
-<p class="hint">↑/W 加速　↓/S 煞車　←→/A D 轉向　<b>Shift＋轉向＝甩尾</b>（集氮氣，放開噴射）　<b>Z 使用道具</b>（🍄加速菇 🍌香蕉皮 🚀追蹤彈 🛡️護盾 ⭐星星無敵 ⚡閃電）　P 暫停　M 靜音　開始畫面 ←→ 選主人公動物</p>
+<p class="hint">↑/W 加速　↓/S 煞車　←→/A D 轉向　<b>Shift＋轉向＝甩尾</b>（集氮氣，放開噴射）　<b>Z 使用道具</b>（🍄加速菇 🍌香蕉皮 🚀追蹤彈 🛡️護盾 ⭐星星無敵 ⚡閃電）　P 暫停　Esc 結算　M 靜音　開始畫面 ←→ 選主人公動物</p>
 <script>
 "use strict";
 const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
@@ -161,25 +161,33 @@ function trackBest(id){const b=bestByTrack[id];
   if(!b||typeof b!=="object")return null;
   const rank=Number(b.rank),time=b.time==null?null:Number(b.time);
   if(!Number.isInteger(rank)||rank<1||rank>6)return null;
-  if(time!==null&&(!Number.isFinite(time)||time<=0||time>300))return null;
+  if(time!==null&&(!Number.isFinite(time)||time<=0||time>420))return null;
   return {rank:rank,time:time};}
 
 
 /* ---------- 賽道常數 ----------
    每圈 420 段 × 10m = 4200m；極速 52m/s（顯示約 187km/h），
    Node 模擬 200 場：平均速度約 46m/s → 單圈約 90 秒，3 圈約 4 分 30 秒。
-   5 分鐘倒數到未完賽，以總進度（圈數＋位置）排位結算。 */
+   一局總時長 7 分鐘：提早完賽跳提示接下一場（等待時計時暫停），
+   7 分鐘到以當時排位結算；Esc 可隨時結算。 */
 const SEG_LEN=10, SEG_PER_LAP=420, LAPS=3, LAP_LEN=SEG_PER_LAP*SEG_LEN;
 const ROAD_HALF=6.2;
 const MAX_SPEED=52, ACCEL=17, BRAKE=34, DECEL=9, OFFROAD_MAX=17;
 const DRAW_DIST=110, CAM_H=5.2;
-let theme, diff, segments=[], racers=[], player, state="menu", countdown=0, raceTime=0, timeLeft=300;
+const SESSION_TIME=420; // 一局總時長 7 分鐘（只計比賽中時間，接關提示等待不計）
+let theme, diff, segments=[], racers=[], player, state="menu", countdown=0, raceTime=0, timeLeft=SESSION_TIME;
+let sessionElapsed=0, sessionResults=[], continueFade=0; // 本局已用時間／每場名次／接關提示淡入
 let shake=0, particles=[], floaters=[], keys={}, muted=false, finished=false, finishRank=0, hitSfxCd=0;
+function fmtClock(sec){sec=Math.max(0,Math.ceil(sec));
+  return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");}
+function updateStartBtn(){const b=document.getElementById("startBtn");if(!b)return;
+  b.textContent=state==="continue"?"繼續下一場（Enter）":
+    (state==="racing"||state==="count"||state==="paused")?"比賽中…":"開始比賽（Enter）";}
 function loadBest(){try{const b=JSON.parse(storeGet("kartBest")||"null");
   if(!b||typeof b!=="object"||Array.isArray(b))return null;
   const rank=Number(b.rank),time=b.time==null?null:Number(b.time);
   if(!Number.isInteger(rank)||rank<1||rank>6)return null;
-  if(time!==null&&(!Number.isFinite(time)||time<=0||time>300))return null;
+  if(time!==null&&(!Number.isFinite(time)||time<=0||time>420))return null;
   return {rank:rank,time:time,theme:typeof b.theme==="string"?b.theme.slice(0,40):""};
 }catch(e){return null;}}
 let best=loadBest();
@@ -319,8 +327,9 @@ function zoneBlend(dist,kind){ // 進段前 70m 開始混合、進段後 40m 全
 }
 function hash01(a,b){const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v);}
 
-function setupRace(){
-  track=pick(TRACKS); theme=THEMES[track.theme]; diff=pick(DIFFS);
+function setupRace(avoidTrackId){
+  const pool=avoidTrackId?TRACKS.filter(t=>t.id!==avoidTrackId):TRACKS;
+  track=pick(pool.length?pool:TRACKS); theme=THEMES[track.theme]; diff=pick(DIFFS);
   buildTrack();
   const animals=shuffle(ANIMALS.filter(a=>a.kind!==heroKind)).slice(0,5);
   const colors=shuffle(CHAR_COLORS.filter(c=>c!==charColor));
@@ -344,7 +353,7 @@ function setupRace(){
   racers.push(player);
   standings().forEach((r,i)=>{r.prevRank=i+1;r.boardY=i;r.rankDelta=0;r.rankFlashUntil=0;});
   lastPlayerRank=rankOf(player);rankMsgCooldown=0;
-  raceTime=0;timeLeft=300;finished=false;finishRank=0;particles=[];floaters=[];shake=0;hitSfxCd=0;
+  raceTime=0;timeLeft=Math.max(0,SESSION_TIME-sessionElapsed);finished=false;finishRank=0;particles=[];floaters=[];shake=0;hitSfxCd=0;continueFade=0;
   bgOff=0;lastBgDist=0;curZoneKind=null;
 }
 setupRace();
@@ -356,7 +365,7 @@ function audio(){if(audioFailed)return null;
     catch(e){audioFailed=true;return null;}}
   if(AC&&AC.state==="suspended")AC.resume(); return AC;}
 function syncEngine(){if(engGain)
-  engGain.gain.value=(muted||state==="paused"||state==="menu"||state==="over")?0:.035;}
+  engGain.gain.value=(muted||state==="paused"||state==="menu"||state==="over"||state==="continue")?0:.035;}
 function beep(f,d,type,v,slide){if(muted||!audio())return;const t=AC.currentTime;
   const o=AC.createOscillator(),g=AC.createGain();o.type=type||"square";o.frequency.setValueAtTime(f,t);
   if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,slide),t+d);
@@ -381,12 +390,16 @@ const sfx={count:()=>beep(440,.16,"square",.14),go:()=>beep(880,.4,"square",.16)
 /* ---------- 輸入 ---------- */
 function clearKeys(){for(const k in keys)delete keys[k];}
 function rerollToMenu(){if(state!=="menu"&&state!=="over")return;
-  setupRace();state="menu";engine(false);}
+  sessionElapsed=0;sessionResults=[];setupRace();state="menu";engine(false);updateStartBtn();}
 addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return; // 不攔截瀏覽器快捷鍵
   if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","Enter"].includes(e.code))e.preventDefault();
   if(e.repeat)return; keys[e.code]=true;
-  if(e.code==="Enter"){if(state==="menu"||state==="over")startRace();}
+  if(e.code==="Enter"||e.code==="Space"){
+    if(state==="continue")continueNextRace();
+    else if(state==="menu"||state==="over")startRace();}
+  if(e.code==="Escape"&&["racing","paused","count","continue"].includes(state))
+    endRace(state==="continue"?"recorded":"manual");
   if(e.code==="KeyR")rerollToMenu(); // 暫停/比賽中不重抽，避免誤棄賽
   if(e.code==="KeyM")toggleMute();
   if(e.code==="KeyP"&&(state==="racing"||state==="paused")){
@@ -431,9 +444,12 @@ function cycleHero(d){
   beep(700,.08,"square",.08);
 }
 cv.addEventListener("click",e=>{
-  if(state!=="menu")return;
   const r=cv.getBoundingClientRect();
   const mx=(e.clientX-r.left)*W/r.width, my=(e.clientY-r.top)*H/r.height;
+  if(state==="continue"){ // 點提示上的「繼續下一場」按鈕
+    if(Math.abs(mx-W/2)<170&&Math.abs(my-(H/2+92))<34)continueNextRace();
+    return;}
+  if(state!=="menu")return;
   HEROES.forEach((h,i)=>{
     const x=heroBoxX(i),y=232;
     if(Math.abs(mx-x)<40&&Math.abs(my-y)<44&&h.kind!==heroKind){
@@ -444,20 +460,32 @@ cv.addEventListener("click",e=>{
 function heroBoxX(i){return W/2-315+i*90;}
 const blurBtn=e=>{if(e&&e.currentTarget&&e.currentTarget.blur)e.currentTarget.blur();};
 document.getElementById("startBtn").onclick=e=>{blurBtn(e);
-  if(state==="menu"||state==="over")startRace();};
+  if(state==="continue")continueNextRace();
+  else if(state==="menu"||state==="over")startRace();};
 document.getElementById("rerollBtn").onclick=e=>{blurBtn(e);rerollToMenu();};
 function toggleMute(){muted=!muted;document.getElementById("muteBtn").textContent="音效："+(muted?"關":"開")+"（M）";
   syncEngine();}
 document.getElementById("muteBtn").onclick=e=>{blurBtn(e);toggleMute();};
 
 function startRace(){
+  if(state==="continue"){continueNextRace();return;}
   if(state!=="menu"&&state!=="over")return;
   audio();
+  sessionElapsed=0;sessionResults=[]; // 新的一局重新計 7 分鐘
   if(state==="over")setupRace(); // menu 預覽的賽道/對手就是要跑的，不重抽
-  raceTime=0;timeLeft=300;finished=false;finishRank=0;
+  raceTime=0;timeLeft=SESSION_TIME;finished=false;finishRank=0;
   particles=[];floaters=[];shake=0;hitSfxCd=0;
   delete keys.ArrowLeft;delete keys.ArrowRight;delete keys.KeyA;delete keys.KeyD;
-  state="count";countdown=3;engine(true);syncEngine();sfx.count();
+  state="count";countdown=3;engine(true);syncEngine();sfx.count();updateStartBtn();
+}
+function continueNextRace(){ // 提早完賽接下一場：換賽道（不與上一場重複）、對手重抽，不再扣金幣
+  if(state!=="continue")return;
+  audio();
+  const prevTrackId=track.id;
+  setupRace(prevTrackId);
+  delete keys.ArrowLeft;delete keys.ArrowRight;delete keys.KeyA;delete keys.KeyD;
+  state="count";countdown=3;engine(true);syncEngine();sfx.count();updateStartBtn();
+  floater("第 "+(sessionResults.length+1)+" 場！","#7CFC98");
 }
 
 /* ---------- 道具 ---------- */
@@ -601,8 +629,11 @@ function update(dt){
     return;
   }
   if(state==="over"){advanceFx(dt);return;} // 結算畫面粒子/浮字要淡出、震動要停
+  if(state==="continue"){ // 接關提示等待：本局計時凍結，提示平滑淡入
+    continueFade=Math.min(1,continueFade+dt*3.5);advanceFx(dt);return;}
   if(state!=="racing")return;
-  raceTime+=dt;timeLeft=Math.max(0,300-raceTime);
+  raceTime+=dt;sessionElapsed+=dt;
+  timeLeft=Math.max(0,SESSION_TIME-sessionElapsed);
   hitSfxCd=Math.max(0,hitSfxCd-dt);
 
   const p=player, seg=segAt(p.dist);
@@ -768,23 +799,43 @@ function update(dt){
     }
   }
   if(engOsc)engOsc.frequency.value=55+p.speed*3.4+((p.boost||0)>0?70:0);
-  if(p.finishedAt&&p.finishedAt<=300)endRace(false); // 5 分鐘內跨線才算完賽
-  else if(raceTime>=300)endRace(true);
+  if(p.finishedAt){
+    const finishSession=sessionElapsed-(raceTime-p.finishedAt); // 跨線當下的本局時間
+    if(finishSession<=SESSION_TIME+1e-9){
+      sessionElapsed=Math.min(sessionElapsed,SESSION_TIME);
+      timeLeft=Math.max(0,SESSION_TIME-sessionElapsed);
+      recordRaceResult(false);
+      if(timeLeft>0){ // 還沒滿 7 分鐘：跳提示接下一場，等待時計時暫停
+        state="continue";continueFade=0;engine(false);sfx.finish();updateStartBtn();}
+      else endRace("recorded"); // 剛完賽且時間已滿：直接結算
+    }else endRace("timeout"); // 跨線已超過 7 分鐘：以排位結算
+  }
+  else if(sessionElapsed>=SESSION_TIME)endRace("timeout");
   advanceFx(dt);
 }
-function endRace(timeout){
-  if(state==="over")return; // 結算只觸發一次
-  const endTime=timeout?300:(player.finishedAt||raceTime);
+function recordRaceResult(timeout){ // 記錄本場名次並更新最佳紀錄（每場都更新）
+  const endTime=timeout?raceTime:(player.finishedAt||raceTime);
   for(const r of racers)if(r.finishedAt>endTime+1e-9)r.finishedAt=0;
-  state="over";finished=true;finishRank=rankOf(player);engine(false);sfx.finish();
-  const rec={rank:finishRank,
-    time:timeout?null:+(player.finishedAt||raceTime).toFixed(2),theme:track.name};
+  const rec={rank:rankOf(player),
+    time:(!timeout&&player.finishedAt)?+player.finishedAt.toFixed(2):null,
+    theme:track.name,trackId:track.id,trackName:track.name,trackIcon:track.icon,timeout:!!timeout};
+  sessionResults.push(rec);
   if(!best||rec.rank<best.rank||(rec.rank===best.rank&&rec.time&&(!best.time||rec.time<best.time))){
-    best=rec;storeSet("kartBest",JSON.stringify(best));}
+    best={rank:rec.rank,time:rec.time,theme:rec.theme};storeSet("kartBest",JSON.stringify(best));}
   const tb=trackBest(track.id);
   if(!tb||rec.rank<tb.rank||(rec.rank===tb.rank&&rec.time&&(!tb.time||rec.time<tb.time))){
     bestByTrack[track.id]={rank:rec.rank,time:rec.time};
     storeSet("kartBestByTrack",JSON.stringify(bestByTrack));}
+  return rec;
+}
+function endRace(mode){ // mode: "timeout" 時間到排位結算 / "manual" Esc / "recorded" 本場已記錄
+  if(state==="over")return; // 結算只觸發一次
+  if(mode!=="recorded")recordRaceResult(mode==="timeout");
+  sessionElapsed=Math.min(sessionElapsed,SESSION_TIME);
+  timeLeft=Math.max(0,SESSION_TIME-sessionElapsed);
+  state="over";finished=true;
+  finishRank=sessionResults.length?Math.min(...sessionResults.map(r=>r.rank)):rankOf(player);
+  engine(false);sfx.finish();updateStartBtn();
 }
 
 /* ---------- 繪圖 ---------- */
@@ -1546,7 +1597,8 @@ function render(now){
     ctx.restore();});
   if(state==="menu")drawMenu(now);
   if(state==="count"&&countdown>0)text(String(Math.ceil(countdown)),W/2,H*.42,110,"#ffd23f");
-  if(state==="paused")panel("暫停中",["按 P 繼續","按 M 切換音效"]);
+  if(state==="paused")panel("暫停中",["按 P 繼續","按 Esc 結算","按 M 切換音效"]);
+  if(state==="continue")drawContinue();
   if(state==="over")drawOver();
 }
 function panel(title,lines){
@@ -1568,7 +1620,7 @@ function drawHUD(now){
   rr(W-212,14,196,86,14);ctx.fillStyle="rgba(10,13,34,.66)";ctx.fill();
   const mm=Math.floor(timeLeft/60),ss=Math.floor(timeLeft%60);
   text(mm+":"+String(ss).padStart(2,"0"),W-114,44,34,timeLeft<30?"#ff6b6b":"#fff");
-  text("比賽時間 "+raceTime.toFixed(1)+" 秒",W-114,80,17,"#cbd5ff");
+  text("第 "+(state==="over"?Math.max(1,sessionResults.length):sessionResults.length+1)+" 場・本場 "+raceTime.toFixed(1)+" 秒",W-114,80,16,"#cbd5ff");
   const kmh=Math.round(p.speed*3.6);
   ctx.save();ctx.translate(W-108,H-96);
   ctx.fillStyle="rgba(10,13,34,.66)";ctx.beginPath();ctx.arc(0,0,78,0,TAU);ctx.fill();
@@ -1637,7 +1689,7 @@ function drawMenu(now){
   rr(W/2-360,54,720,492,26);ctx.fillStyle="rgba(14,18,46,.95)";ctx.fill();
   ctx.strokeStyle="#ffd23f";ctx.lineWidth=3;ctx.stroke();
   text("🏎️ 卡丁車大獎賽",W/2,104,44,"#ffd23f");
-  text(track.icon+" "+track.name+"・難度"+track.level+"・"+diff.name+"・"+LAPS+" 圈（約 4–5 分鐘）",W/2,140,22,"#9be7ff");
+  text(track.icon+" "+track.name+"・難度"+track.level+"・"+diff.name+"・"+LAPS+" 圈（約 4 分鐘一場・玩滿 7 分鐘）",W/2,140,22,"#9be7ff");
   text(track.desc,W/2,166,17,"#ffe98a");
   text("選你的主人公動物（←→ 切換或點選；1–6 換車色）",W/2,190,19,"#cbd5ff");
   HEROES.forEach((h,i)=>{
@@ -1656,34 +1708,55 @@ function drawMenu(now){
   text("↑ 加速　←→ 轉向　Shift＋轉向 甩尾集氮氣，放開噴射",W/2,354,20,"#fff");
   text("道具（Z）：🍄加速菇 🍌香蕉皮 🚀追蹤彈 🛡️護盾 ⭐星星無敵 ⚡閃電",W/2,384,19,"#ffe98a");
   text("跳板/加速板有獎勵，窟窿/泥地/路障要繞開；有隧道、海底、天空賽道段",W/2,412,19,"#fff");
-  text("5 分鐘內跑完 "+LAPS+" 圈；時間到以當下排位結算名次",W/2,440,19,"#cbd5ff");
+  text("玩滿 7 分鐘：提早完賽按繼續接下一場（換賽道），時間到以排位結算",W/2,440,19,"#cbd5ff");
   const tb=trackBest(track.id);
   if(tb)text("本賽道最佳：第 "+tb.rank+" 名"+(tb.time?"・"+tb.time+" 秒":""),W/2,466,18,"#ffd23f");
   else if(best)text("最佳紀錄：第 "+best.rank+" 名"+(best.time?"・"+best.time+" 秒":"")+
     (best.theme?"（"+best.theme+"）":""),W/2,466,18,"#ffd23f");
   text("按 Enter 開始　R 換一條賽道",W/2,502,25,"#7CFC98");
 }
+function drawContinue(){
+  const lastRec=sessionResults[sessionResults.length-1];
+  const a=continueFade*continueFade*(3-2*continueFade); // 平滑淡入，不硬切
+  ctx.save();ctx.globalAlpha=a;
+  ctx.fillStyle="rgba(8,10,28,.62)";ctx.fillRect(0,0,W,H);
+  rr(W/2-320,H/2-170,640,340,26);ctx.fillStyle="rgba(14,18,46,.96)";ctx.fill();
+  ctx.strokeStyle="#ffd23f";ctx.lineWidth=3;ctx.stroke();
+  text("🏁 本場第 "+(lastRec?lastRec.rank:"—")+" 名！",W/2,H/2-112,44,"#ffd23f");
+  text((lastRec?lastRec.trackIcon+" "+lastRec.trackName+"・":"")+
+    (lastRec&&lastRec.time?"完賽 "+lastRec.time.toFixed(1)+" 秒":""),W/2,H/2-62,20,"#9be7ff");
+  text("還沒滿 7 分鐘，按繼續跑下一場",W/2,H/2-18,27,"#fff");
+  text("本局剩餘 "+fmtClock(timeLeft)+"・下一場換隨機賽道・不再扣金幣",W/2,H/2+24,20,"#cbd5ff");
+  rr(W/2-170,H/2+58,340,68,34);ctx.fillStyle="#ffd23f";ctx.fill();
+  text("▶ 繼續下一場（Enter）",W/2,H/2+92,25,"#231a00");
+  text("按 Esc 直接結算",W/2,H/2+150,17,"#8fa0cf");
+  ctx.restore();
+}
 function drawOver(){
   const sorted=standings();
+  const bestRank=sessionResults.length?Math.min(...sessionResults.map(r=>r.rank)):finishRank;
   ctx.fillStyle="rgba(8,10,30,.55)";ctx.fillRect(0,0,W,H);
-  rr(W/2-320,66,640,468,26);ctx.fillStyle="rgba(14,18,46,.96)";ctx.fill();
+  rr(W/2-320,54,640,492,26);ctx.fillStyle="rgba(14,18,46,.96)";ctx.fill();
   ctx.strokeStyle="#ffd23f";ctx.lineWidth=3;ctx.stroke();
-  text(finishRank===1?"🏆 冠軍！":"第 "+finishRank+" 名",W/2,122,48,finishRank===1?"#ffd23f":"#fff");
-  text(track.icon+" "+track.name+"・難度"+track.level,W/2,158,20,"#9be7ff");
-  text(player.finishedAt?"完賽時間 "+player.finishedAt.toFixed(1)+" 秒":"5 分鐘到，以排位結算",
-    W/2,184,20,"#cbd5ff");
+  text(bestRank===1?"🏆 冠軍！":"最佳第 "+bestRank+" 名",W/2,104,46,bestRank===1?"#ffd23f":"#fff");
+  text("本局共跑 "+sessionResults.length+" 場："+
+    sessionResults.map((r,i)=>"第"+(i+1)+"場 "+r.trackIcon+"第"+r.rank+"名").join("　"),
+    W/2,146,20,"#ffe98a");
+  text(track.icon+" "+track.name+"・難度"+track.level,W/2,178,19,"#9be7ff");
+  const lastRec=sessionResults[sessionResults.length-1];
+  text(lastRec&&lastRec.time?"最後一場完賽 "+lastRec.time.toFixed(1)+" 秒":
+    (timeLeft<=0?"7 分鐘到，以排位結算":"提前結算"),W/2,204,19,"#cbd5ff");
   sorted.forEach((r,i)=>{
-    const y=228+i*42;
-    if(r.isPlayer){rr(W/2-260,y-20,520,40,12);ctx.fillStyle="rgba(255,210,63,.18)";ctx.fill();}
+    const y=242+i*40;
+    if(r.isPlayer){rr(W/2-260,y-19,520,38,12);ctx.fillStyle="rgba(255,210,63,.18)";ctx.fill();}
     if(r.animal.kind==="dino")drawDino(W/2-218,y+4,.5,r.color,false,0);
     else drawAnimalHead(W/2-218,y,.72,r.animal,false);
     text((i+1)+". "+(r.isPlayer?playerLabel():r.animal.icon+" "+r.name),W/2-60,y,23,r.isPlayer?"#ffd23f":"#e6ecff","left");
     text(r.finishedAt?r.finishedAt.toFixed(1)+" 秒":"第 "+lapOf(r)+" 圈 "+Math.round(clamp((r.dist%LAP_LEN)/LAP_LEN,0,1)*100)+"%",
       W/2+238,y,20,"#cbd5ff","right");
   });
-  text("按 Enter 再跑一場（新賽道隨機）",W/2,502,23,"#7CFC98");
+  text("按 Enter 再跑一局（玩滿 7 分鐘）",W/2,510,23,"#7CFC98");
 }
-
 let last=performance.now(), acc=0;
 const STEP=1/120; // 固定步長：更新節奏均勻，過彎移動不忽快忽慢
 function frame(now){
@@ -1743,10 +1816,10 @@ requestAnimationFrame(frame);
   Reward.guardGame(GAME_ID);
 
   var _endRace=endRace;
-  endRace=function(timeout){
-    _endRace(timeout);
-    var t=(player&&player.finishedAt)?'，完賽 '+Math.floor(player.finishedAt/60)+' 分 '+String(Math.floor(player.finishedAt%60)).padStart(2,'0')+' 秒':'';
-    finish('第 '+finishRank+' 名'+t);
+  endRace=function(mode){
+    _endRace(mode); // 只有本局結算才走到這裡，接下一場不記錄、不扣金幣
+    var ranks=sessionResults.map(function(r,i){return '第'+(i+1)+'場第'+r.rank+'名';}).join('、');
+    finish('共跑 '+sessionResults.length+' 場，最佳第 '+finishRank+' 名'+(ranks?'（'+ranks+'）':''));
   };
 
 })();

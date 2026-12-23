@@ -64,9 +64,9 @@ const THEMES = [
 
 /* ---------- 遊戲模式（隨機抽選或手動選） ---------- */
 const MODES = [
-  { id:"classic",  name:"經典模式",   desc:"標準規則，5 分鐘慢慢疊，越疊越快！", time:300, scoreMul:1, speedMul:1 },
-  { id:"obstacle", name:"障礙行模式", desc:"底部預置 4 行障礙，先挖洞清掉它們！", time:300, scoreMul:1, speedMul:1 },
-  { id:"rush",     name:"限時衝分",   desc:"5 分鐘計分加倍，下落超快！", time:300, scoreMul:2, speedMul:0.55 }
+  { id:"classic",  name:"經典模式",   desc:"標準規則，7 分鐘慢慢疊，越疊越快！", time:420, scoreMul:1, speedMul:1 },
+  { id:"obstacle", name:"障礙行模式", desc:"底部預置 4 行障礙，先挖洞清掉它們！", time:420, scoreMul:1, speedMul:1 },
+  { id:"rush",     name:"限時衝分",   desc:"7 分鐘計分加倍，下落超快！", time:420, scoreMul:2, speedMul:0.55 }
 ];
 let modeIdx = 0, themeIdx = 0;
 function randomDraw() {
@@ -108,7 +108,7 @@ let board = [];
 let cur = null;                // {type, shape, x, y}
 let queue = [], holdType = null, canHold = true;
 let score = 0, lines = 0, level = 1, combo = -1, maxCombo = 0;
-let timeLeft = 300, elapsed = 0;
+let timeLeft = 420, elapsed = 0; /* 每局 7 分鐘 */
 let dropAcc = 0, lockTimer = 0, lockResets = 0;
 let clearing = null;           // {rows:[], t, dur}
 let particles = [], floaters = [];
@@ -291,12 +291,12 @@ function spawnNext() {
   ensureQueue();
 }
 function calcLevel() {
-  const base = 1 + Math.floor(lines / 10) + Math.floor(elapsed / 75);
+  const base = 1 + Math.floor(lines / 10) + Math.floor(elapsed / 105) /* 時間升等拉長：7 分鐘共 +4 等（原 7 分鐘） */;
   return Math.max(1, base + (mode().id === "rush" ? 3 : 0) - rescueLevelPenalty);
 }
 function dropInterval() {
-  const base = Math.max(45, 780 * Math.pow(0.82, level - 1));
-  return Math.max(35, base * mode().speedMul);
+  const base = Math.max(55, 780 * Math.pow(0.86, level - 1)); /* 加速曲線拉長，後段不至於快到不可玩 */
+  return Math.max(40, base * mode().speedMul);
 }
 function setReaction(type, dur) { reaction = { type, t: 0, dur: dur || 0.9 }; }
 function addFloater(text, x, y, color, size) {
@@ -882,7 +882,7 @@ function drawGame(now) {
   text(muted ? "🔇 已靜音（M）" : "🔊 音效開（M）", 182, 248, 15, th.sub);
   text("←→ 移動　↓ 軟降　空白 硬降", 182, 276, 14, th.sub);
   text("↑/X 順旋　Z 逆旋　C 暫存", 182, 300, 14, th.sub);
-  text("剩餘 " + fmtTime(timeLeft) + "・救援 × " + rescueCount + "・滿 5 分鐘結算", 182, 328, 14, th.accent);
+  text("剩餘 " + fmtTime(timeLeft) + "・救援 × " + rescueCount + "・滿 7 分鐘結算", 182, 328, 14, th.accent);
 
   // 暫存面板 + 方塊夥伴
   panel(56, BY, 252, 142, "暫存 HOLD（C）");
@@ -1015,7 +1015,7 @@ function drawGame(now) {
     rr(W / 2 - 300, 196, 600, 286, 24); ctx.fillStyle = th.panel; ctx.fill();
     ctx.strokeStyle = th.accent; ctx.lineWidth = 2.5; ctx.stroke();
     text("🧱 疊到頂啦！", W / 2, 248, 40, th.text);
-    text("還沒滿 5 分鐘，可以接關！", W / 2, 296, 25, "#ffd23e");
+    text("還沒滿 7 分鐘，可以接關！", W / 2, 296, 25, "#ffd23e");
     text("清除下方 2/3 方塊・原地繼續・分數保留", W / 2, 334, 20, th.text);
     text("⏰ 剩餘時間 " + fmtTime(timeLeft) + "（等待時暫停計時）", W / 2, 366, 19, th.accent);
     const pulse = 1 + Math.sin(now * 4) * 0.025;
@@ -1177,7 +1177,7 @@ function drawStart(now) {
   ];
   help.forEach((s, i) => text(s, rx + rw / 2, 452 + i * 28, 16, th.sub));
   text("最高分：" + high, rx + rw / 2, 540, 17, "#ffd23e");
-  text("⏱ 疊到頂可救援接關（清除 2/3），玩滿 5 分鐘才結算", W / 2, 570, 16, "#ffd23e");
+  text("⏱ 疊到頂可救援接關（清除 2/3），玩滿 7 分鐘才結算", W / 2, 570, 16, "#ffd23e");
 
   // 開始按鈕
   const pulse = 1 + Math.sin(now * 4) * 0.025;

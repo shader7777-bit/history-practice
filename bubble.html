@@ -279,7 +279,7 @@ function loadHighScore() {
 let highScore = loadHighScore();
 let recordToBeat = highScore;   /* 本局開始時的最高分，用來判定新紀錄 */
 const MAX_HEARTS = 5;
-let lives = MAX_HEARTS, level = 1, timeLeft = 300, elapsed = 0;
+let lives = MAX_HEARTS, level = 1, timeLeft = 420, elapsed = 0; /* 每局 7 分鐘 */
 let heartPulse = 0, heartPulseIdx = -1, heartPulseMode = 'refill';
 let continuePrompt = false, promptAnim = 0, pendingContinue = false;
 /* sceneFade = 目前遮罩透明度(0..1)，以固定速率連續增減，過關/接關切換場景時先淡到全黑再淡回 */
@@ -375,7 +375,7 @@ function spawnMonsters() {
     types.push(r < 0.42 ? 'patrol' : (r < 0.72 ? 'jumper' : 'flyer'));
   }
   types = types.slice(0, count);
-  const speedBonus = (level - 1) * 0.13 + Math.min(elapsed / 60, 5) * 0.10;
+  const speedBonus = (level - 1) * 0.13 + Math.min(elapsed / 84, 5) * 0.10 /* 怪物加速曲線拉長：7 分鐘才到頂（原 7 分鐘） */;
   for (const type of types) {
     let x = 480, y = 200, tries = 0;
     do {
@@ -440,7 +440,7 @@ function startGame() {
   if (state === 'playing') return;
   initAudio();
   sessionScores = [];
-  score = 0; lives = MAX_HEARTS; level = 1; timeLeft = 300; elapsed = 0;
+  score = 0; lives = MAX_HEARTS; level = 1; timeLeft = 420; elapsed = 0;
   combo = 0; comboTimer = 0; transitionTimer = 0; paused = false;
   continuePrompt = false; promptAnim = 0; pendingContinue = false;
   sceneFade = 0.85; shake = 0; shakeAmp = 0; flashA = 0; flashTarget = 0; comboAnim = 0; overAnim = 0;
@@ -643,7 +643,7 @@ function hurtPlayer(fromX) {
   player.vx = (player.x < fromX ? -1 : 1) * 5.5;
   player.vy = -8.5;
   if (lives <= 0) {
-    /* 心用完但未滿 5 分鐘：跳接關提示，等待期間計時暫停，按繼續才同關重來 */
+    /* 心用完但未滿 7 分鐘：跳接關提示，等待期間計時暫停，按繼續才同關重來 */
     continuePrompt = true; promptAnim = 0;
     tone(392, 0.22, 'triangle', 0.13, null, 0.12); tone(587, 0.26, 'triangle', 0.13, null, 0.34);
     return;
@@ -779,7 +779,7 @@ function updateBubbles(dt) {
           m.trapped = true;
           b.state = 'trapped'; b.monster = m; b.trapAge = 0;
           /* 速度不瞬間砍掉，由 trapped 的 damp 連續減速上升 */
-          b.escapeMax = b.escape = clamp(6 - (level - 1) * 0.32 - elapsed / 95, 3.0, 6);
+          b.escapeMax = b.escape = clamp(6 - (level - 1) * 0.32 - elapsed / 133 /* 掙脫時間縮短曲線同步拉長到 7 分鐘 */, 3.0, 6);
           floater(b.x, b.y - 38, '包住啦！快撞破！', '#b3e5fc', 20);
           burst(b.x, b.y, ['#b3e5fc', '#ffffff'], 14, 2.6, 4.5, 'circle', -0.02);
           sTrap();
@@ -945,11 +945,11 @@ function update(dt) {
     } else {
       promptAnim = Math.min(1, promptAnim + dt / 0.4);
     }
-    return;   /* 接關等待（含淡出過渡）：5 分鐘計時暫停，不偷跑 */
+    return;   /* 接關等待（含淡出過渡）：7 分鐘計時暫停，不偷跑 */
   }
   timeLeft -= dt;
-  elapsed = 300 - timeLeft;
-  if (timeLeft <= 0) { timeLeft = 0; elapsed = 300; gameOver('時間到啦'); return; }
+  elapsed = 420 - timeLeft;
+  if (timeLeft <= 0) { timeLeft = 0; elapsed = 420; gameOver('時間到啦'); return; }
   comboTimer = Math.max(0, comboTimer - dt);
   if (comboTimer <= 0) combo = 0;
   updateMusic(dt);
@@ -1765,7 +1765,7 @@ function drawHUD() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, HUD_H);
   ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fillRect(0, HUD_H - 2, W, 2);
   /* 時間進度條 */
-  const tf = clamp(timeLeft / 300, 0, 1);
+  const tf = clamp(timeLeft / 420, 0, 1);
   ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(0, HUD_H, W, 5);
   ctx.fillStyle = mixColor(mixColor('#69f0ae', '#ffb74d', smooth(120, 90, timeLeft)),
                            '#ef5350', smooth(45, 30, timeLeft));
@@ -1788,7 +1788,7 @@ function drawHUD() {
   const timeStr = mm + ':' + String(ss).padStart(2, '0');
   const urgentAmt = smooth(30, 24, timeLeft) * (0.65 + 0.35 * Math.sin(tGlobal * 7));
   text('⏰ ' + timeStr, 526, 26, 25, mixColor('#ffffff', '#ff8a80', urgentAmt), 'center', 900);
-  text('剩餘時間・滿 5 分鐘結算', 526, 48, 12.5, 'rgba(255,255,255,.82)', 'center', 700);
+  text('剩餘時間・滿 7 分鐘結算', 526, 48, 12.5, 'rgba(255,255,255,.82)', 'center', 700);
   /* 每關 5 顆心：扣心時該顆放大淡出、補滿時逐顆淡入，不硬切 */
   text('心', 620, 20, 12, 'rgba(255,255,255,.72)', 'left', 700);
   const heartProg = heartPulse > 0 ? 1 - heartPulse / 0.9 : 1;
@@ -1905,7 +1905,7 @@ function drawGame() {
     ctx.strokeStyle = 'rgba(255,213,79,.85)'; ctx.lineWidth = 3;
     rr(W / 2 - 300, 190, 600, 290, 28); ctx.stroke();
     textOutline('💔 心用完啦！', W / 2, 244, 40, '#ffe082', 'rgba(90,50,0,.9)');
-    text('還沒滿 5 分鐘，可以接關！', W / 2, 292, 25, '#ffffff', 'center', 800);
+    text('還沒滿 7 分鐘，可以接關！', W / 2, 292, 25, '#ffffff', 'center', 800);
     text('第 ' + level + ' 關重新開始・❤️×5 補滿・分數保留', W / 2, 330, 20, 'rgba(255,255,255,.9)', 'center', 700);
     text('⏰ 剩餘時間 ' + Math.floor(timeLeft / 60) + ':' + String(Math.floor(timeLeft % 60)).padStart(2, '0') + '（等待時暫停計時）', W / 2, 362, 19, '#7ee8fa', 'center', 800);
     const pulse = 1 + Math.sin(tGlobal * 4) * 0.025;
@@ -1960,7 +1960,7 @@ function drawMenu() {
   ctx.fillStyle = titleGrad;
   ctx.fillText('泡泡小恐龍大冒險', W / 2, 82);
   ctx.restore();
-  text('吹泡泡包住怪物・撞破變水果・5 分鐘衝高分！', W / 2, 128, 20, '#ffffff');
+  text('吹泡泡包住怪物・撞破變水果・7 分鐘衝高分！', W / 2, 128, 20, '#ffffff');
   /* 本次隨機場地預告 */
   const themeLabel = '🎲 本次抽到的場地：' + currentTheme.name + '（每關隨機變換・關卡順序也隨機！）';
   ctx.font = '800 18px ' + FONT;
@@ -1999,7 +1999,7 @@ function drawMenu() {
     '💧水泡沖走同層　⚡閃電掃一排　🔥火焰大爆炸',
     '掉出畫面下方會從上方掉回來，每關 5 顆心 ❤️',
     'P 暫停　M 靜音　Esc 主動結束　清完怪物進下一關',
-    '⏱ 心用完可接關同關重來，玩滿 5 分鐘才結算'
+    '⏱ 心用完可接關同關重來，玩滿 7 分鐘才結算'
   ];
   lines.forEach((ln, i) => text(ln, 646, 256 + i * 27, 17, i === lines.length - 1 ? '#ffe082' : '#ffffff', 'center', i === lines.length - 1 ? 800 : 600));
 
