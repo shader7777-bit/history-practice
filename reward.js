@@ -327,6 +327,7 @@
     'bio61.tw.18.v1': 1, 'bio61.recall.18.v1': 1,
     'bio62.tw.18.v1': 1, 'bio62.recall.18.v1': 1,
     'bio63.tw.18.v1': 1, 'bio63.recall.18.v1': 1,
+    'bio64.tw.12.v1': 1, 'bio64.recall.12.v1': 1,
     'reward-v1': 1,
     'bubbleHigh': 1, 'tetrisHigh': 1, 'kartBest': 1, 'kartBestByTrack': 1,
     'kartHeroAnimal': 1, 'gameCharColor': 1,
