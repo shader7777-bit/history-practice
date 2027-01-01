@@ -1,6 +1,8 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>練習紀錄</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f3f4ee;color:#193b39;font:16px/1.6 system-ui,"Noto Sans TC",sans-serif}main{max-width:720px;margin:auto;padding:24px 15px 64px}header{background:#105951;color:#fff;padding:22px;border-radius:22px;margin-bottom:14px}h1{margin:0;font-size:27px}.sub{opacity:.9;margin-top:4px}h2{font-size:19px;margin:22px 0 8px}.card{background:#fff;border:1px solid #c8d6ce;border-radius:16px;padding:6px 16px;margin:10px 0}table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px 6px;text-align:left;border-bottom:1px solid #e4ebe6}tr:last-child td{border-bottom:none}th{color:#526862;font-size:13px}.ok{color:#1c7a3d;font-weight:700}.no{color:#b3541e;font-weight:700}.empty{background:#fff;border:1px dashed #c8d6ce;border-radius:16px;padding:28px;text-align:center;color:#526862}a.back{display:inline-block;margin:14px 0;padding:9px 18px;border-radius:999px;background:#105951;color:#fff;text-decoration:none;font-weight:700}.coin{color:#b97d10;font-weight:800}.backup{background:#fff;border:2px solid #b7d3c4;border-radius:16px;padding:16px;margin:14px 0}.backup h2{margin-top:0}.backup p{margin:6px 0;color:#526862}.backup .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.backup button{border:none;border-radius:999px;padding:11px 18px;font:700 15px system-ui,"Noto Sans TC",sans-serif;cursor:pointer}.backup .primary{background:#105951;color:#fff}.backup .secondary{background:#eef4ff;color:#2456a6;border:1px solid #9db9e8}</style>
-<main>
+<style>main.locked{display:none}#lock{max-width:360px;margin:18vh auto;padding:28px 22px;background:#fff;border:1px solid #c8d6ce;border-radius:20px;text-align:center}#lock h1{font-size:22px;margin:0 0 6px}#lock p{color:#526862;margin:0 0 16px}#lock input{width:160px;font-size:28px;letter-spacing:8px;text-align:center;padding:10px;border:2px solid #105951;border-radius:12px;outline:none}#lock .err{color:#b3541e;min-height:24px;margin-top:10px;font-weight:700}</style>
+<div id="lock"><h1>🔒 練習紀錄</h1><p>請輸入今天日期四位數</p><input id="lock-input" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="MMDD"><div class="err" id="lock-err"></div></div>
+<main class="locked">
 <header><h1>練習紀錄</h1><div class="sub" id="summary">載入中…</div></header>
 <a class="back" href="index.html">← 回練習首頁</a>
 <section id="papers-section" aria-label="考卷進度"></section>
@@ -16,6 +18,29 @@
 <div id="content"></div>
 <a class="back" href="index.html">← 回練習首頁</a>
 </main>
+<script>
+(function(){
+  var now=new Date();
+  var mm=String(now.getMonth()+1).padStart(2,'0'), dd=String(now.getDate()).padStart(2,'0');
+  var today=now.getFullYear()+'-'+mm+'-'+dd, code=mm+dd;
+  var lock=document.getElementById('lock'), input=document.getElementById('lock-input'), err=document.getElementById('lock-err');
+  function unlock(){ lock.remove(); document.querySelector('main').classList.remove('locked'); }
+  try{ if(sessionStorage.getItem('recordsUnlock')===today){ unlock(); return; } }catch(e){}
+  input.focus();
+  input.addEventListener('input',function(){
+    input.value=input.value.replace(/\D/g,'').slice(0,4);
+    err.textContent='';
+    if(input.value.length<4) return;
+    if(input.value===code){
+      try{ sessionStorage.setItem('recordsUnlock',today); }catch(e){}
+      unlock();
+    }else{
+      err.textContent='密碼不對，再試一次';
+      input.value='';
+    }
+  });
+})();
+</script>
 <script src="reward.js"></script>
 <script src="papers.js"></script>
 <script>
