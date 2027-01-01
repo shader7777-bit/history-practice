@@ -174,11 +174,11 @@ var PAPERS = [
     "id": "history-6-paper",
     "subject": "歷史",
     "short": "歷史6卷",
-    "name": "七上歷史第六單元_30題學生卷.pdf",
-    "date": "2026-12-24",
+    "name": "七上歷史第六單元_30題學生卷_追加5題.pdf",
+    "date": "2027-01-01",
     "url": "https://drive.google.com/file/d/1nNyI67NAf9c4H2m6sovNvGf7CCHwHPKb/view?usp=drivesdk",
     "answerUrl": "https://drive.google.com/file/d/1rMEEGW-Uk0lNpnyQo6LsCxkBBZ1j3Y3P/view?usp=drivesdk",
-    "answerName": "七上歷史第六單元_30題答案詳解.pdf"
+    "answerName": "七上歷史第六單元_30題答案詳解_追加5題.pdf"
   },
   {
     "id": "history-5-recall",
@@ -200,8 +200,8 @@ var PAPERS = [
     "id": "history-wrong",
     "subject": "歷史",
     "short": "歷史錯題",
-    "name": "20261219_允祈_七上歷史_三段錯題追蹤.docx",
-    "date": "2026-12-19",
+    "name": "20270101_允祈_七上歷史_三段錯題追蹤_16題.docx",
+    "date": "2027-01-01",
     "url": "https://docs.google.com/document/d/1p-3uChiNQLrPMztmBWq8GWTr40aR9GRQ/edit?usp=drivesdk&ouid=106375694947599432143&rtpof=true&sd=true"
   },
   {
@@ -300,8 +300,8 @@ var PAPERS = [
     "id": "civics-wrong",
     "subject": "公民",
     "short": "公民錯題",
-    "name": "20261227_允祈_七上公民_第3、5、6單元錯題彙整_13題.docx",
-    "date": "2026-12-27",
+    "name": "20270101_允祈_七上公民_第3、5、6單元錯題彙整_18題.docx",
+    "date": "2027-01-01",
     "url": "https://docs.google.com/document/d/1WaaGShEIcpsB7LGzzfwq02e9XBMFaXu8/edit?usp=drivesdk&ouid=106375694947599432143&rtpof=true&sd=true"
   }
 ];
